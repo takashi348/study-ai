@@ -68,9 +68,12 @@ require __DIR__ . '/includes/header.php';
 <h2 class="section-heading">Study Modules</h2>
 <section class="grid grid-3" aria-label="Planned study modules">
     <article class="card">
-        <span class="badge">Schema Ready</span>
+        <span class="badge">Available</span>
         <h3>Notes</h3>
-        <p>Create, edit, and organize notes by subject. The <code>notes</code> table is set up and ready for CRUD pages.</p>
+        <p>Create, view, edit, and organize your study notes by subject.</p>
+        <div class="card-action">
+            <a href="<?= e(url('notes.php')) ?>" class="btn btn-primary btn-sm">Open Notes</a>
+        </div>
     </article>
 
     <article class="card">

@@ -256,6 +256,16 @@ a:hover {
     border-color: #cbd5e1;
 }
 
+.btn-danger {
+    background-color: #dc2626;
+    color: #ffffff;
+}
+
+.btn-danger:hover {
+    background-color: #b91c1c;
+    color: #ffffff;
+}
+
 /* ---------------- Alerts ---------------- */
 
 .alert {
@@ -539,6 +549,133 @@ a:hover {
     margin-bottom: 0.65rem;
 }
 
+.card-action {
+    margin-top: 1rem;
+}
+
+/* ---------------- Notes ---------------- */
+
+.page-header-row {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1rem;
+}
+
+.back-link {
+    display: inline-block;
+    margin-bottom: 0.5rem;
+    font-size: 0.9rem;
+    font-weight: 500;
+    color: var(--color-text-muted);
+}
+
+.back-link:hover {
+    color: var(--color-primary);
+}
+
+.empty-state {
+    text-align: center;
+    padding: 2.5rem 1.5rem;
+}
+
+.empty-state p {
+    margin-bottom: 1.25rem;
+}
+
+.note-card {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+
+.note-card-header {
+    margin-bottom: 0.5rem;
+}
+
+.note-card-title {
+    margin: 0;
+    font-size: 1.15rem;
+    word-break: break-word;
+}
+
+.note-card-title a {
+    color: var(--color-text);
+}
+
+.note-card-title a:hover {
+    color: var(--color-primary);
+}
+
+.note-card-preview {
+    flex: 1;
+    margin: 0 0 1rem;
+    color: var(--color-text-muted);
+    font-size: 0.95rem;
+    word-break: break-word;
+}
+
+.note-card-footer {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding-top: 0.85rem;
+    border-top: 1px solid var(--color-border);
+}
+
+.note-meta {
+    font-size: 0.825rem;
+    color: var(--color-text-muted);
+}
+
+.note-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.inline-form {
+    display: inline-block;
+    margin: 0;
+}
+
+.note-view-badge {
+    margin-top: 0.25rem;
+}
+
+.note-detail-card {
+    padding: 1.75rem 1.5rem;
+}
+
+.note-content {
+    color: var(--color-text);
+    line-height: 1.75;
+    word-break: break-word;
+}
+
+.form-card {
+    max-width: 760px;
+}
+
+.form-textarea {
+    resize: vertical;
+    min-height: 220px;
+    line-height: 1.6;
+}
+
+.label-optional {
+    font-weight: 400;
+    color: var(--color-text-muted);
+}
+
+.form-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-top: 1.25rem;
+}
+
 /* ---------------- Responsive Breakpoints ---------------- */
 
 @media (min-width: 640px) {
@@ -562,6 +699,12 @@ a:hover {
 
     .nav-logout-form .btn {
         width: auto;
+    }
+
+    .page-header-row {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
     }
 
     .hero {
