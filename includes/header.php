@@ -1,0 +1,76 @@
+<?php
+/**
+ * Shared HTML head and responsive top navigation bar.
+ * Expects optional $pageTitle string before inclusion.
+ */
+
+declare(strict_types=1);
+
+$title = isset($pageTitle) && $pageTitle !== ''
+    ? $pageTitle . ' | ' . APP_NAME
+    : APP_NAME;
+
+$user  = current_user();
+$flash = get_flash();
+$currentScript = basename($_SERVER['SCRIPT_NAME'] ?? '');
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><?= e($title) ?></title>
+    <link rel="stylesheet" href="<?= e(url('assets/css/style.css')) ?>">
+    <script src="<?= e(url('assets/js/app.js')) ?>" defer></script>
+</head>
+<body>
+    <header class="site-header">
+        <div class="container nav-container">
+            <a href="<?= e(url($user ? 'dashboard.php' : 'index.php')) ?>" class="brand">
+                <span class="brand-badge" aria-hidden="true">S</span>
+                <span class="brand-name"><?= e(APP_NAME) ?></span>
+            </a>
+
+            <button
+                type="button"
+                class="nav-toggle"
+                id="navToggle"
+                aria-expanded="false"
+                aria-controls="navMenu"
+                aria-label="Toggle navigation menu"
+            >
+                <span class="nav-toggle-bar"></span>
+                <span class="nav-toggle-bar"></span>
+                <span class="nav-toggle-bar"></span>
+            </button>
+
+            <nav class="nav-menu" id="navMenu" aria-label="Main navigation">
+                <?php if ($user): ?>
+                    <a href="<?= e(url('dashboard.php')) ?>" class="nav-link<?= $currentScript === 'dashboard.php' ? ' is-active' : '' ?>">Dashboard</a>
+                    <span class="nav-user">Hi, <?= e($user['full_name']) ?></span>
+                    <form action="<?= e(url('logout.php')) ?>" method="post" class="nav-logout-form">
+                        <?= csrf_field() ?>
+                        <button type="submit" class="btn btn-outline btn-sm">Log Out</button>
+                    </form>
+                <?php else: ?>
+                    <a href="<?= e(url('index.php')) ?>" class="nav-link<?= $currentScript === 'index.php' ? ' is-active' : '' ?>">Home</a>
+                    <a href="<?= e(url('login.php')) ?>" class="nav-link<?= $currentScript === 'login.php' ? ' is-active' : '' ?>">Log In</a>
+                    <a href="<?= e(url('register.php')) ?>" class="btn btn-primary btn-sm">Sign Up</a>
+                <?php endif; ?>
+            </nav>
+        </div>
+    </header>
+
+    <main class="main-content">
+        <div class="container">
+            <?php if ($flash): ?>
+                <?php
+                $flashType = in_array($flash['type'], ['success', 'error', 'info'], true)
+                    ? $flash['type']
+                    : 'info';
+                ?>
+                <div class="alert alert-<?= e($flashType) ?>" role="alert" data-flash>
+                    <span><?= e((string) $flash['message']) ?></span>
+                    <button type="button" class="alert-close" aria-label="Dismiss message">&times;</button>
+                </div>
+            <?php endif; ?>
