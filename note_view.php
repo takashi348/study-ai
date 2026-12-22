@@ -38,6 +38,20 @@ if (!$note) {
 $createdAt = date('M j, Y g:i A', strtotime((string) $note['created_at']));
 $updatedAt = date('M j, Y g:i A', strtotime((string) $note['updated_at']));
 
+$quizzesStmt = $pdo->prepare(
+    'SELECT q.id, q.title, q.created_at, COUNT(qq.id) AS question_count
+     FROM quizzes q
+     LEFT JOIN quiz_questions qq ON qq.quiz_id = q.id
+     WHERE q.note_id = :note_id AND q.user_id = :user_id
+     GROUP BY q.id, q.title, q.created_at
+     ORDER BY q.created_at DESC, q.id DESC'
+);
+$quizzesStmt->execute([
+    ':note_id' => $noteId,
+    ':user_id' => $userId,
+]);
+$noteQuizzes = $quizzesStmt->fetchAll();
+
 $pageTitle = (string) $note['title'];
 require __DIR__ . '/includes/header.php';
 ?>
@@ -57,6 +71,16 @@ require __DIR__ . '/includes/header.php';
     </div>
 
     <div class="note-actions">
+        <form
+            action="<?= e(url('quiz_generate.php')) ?>"
+            method="post"
+            class="inline-form"
+            data-loading-text="Generating..."
+        >
+            <?= csrf_field() ?>
+            <input type="hidden" name="note_id" value="<?= (int) $note['id'] ?>">
+            <button type="submit" class="btn btn-primary">Generate Quiz</button>
+        </form>
         <a href="<?= e(url('note_edit.php?id=' . (int) $note['id'])) ?>" class="btn btn-outline">Edit</a>
         <form
             action="<?= e(url('note_delete.php')) ?>"
@@ -74,5 +98,30 @@ require __DIR__ . '/includes/header.php';
 <article class="card note-detail-card">
     <div class="note-content"><?= nl2br(e((string) $note['content'])) ?></div>
 </article>
+
+<?php if ($noteQuizzes): ?>
+    <section class="note-quizzes-section" aria-label="Generated quizzes for this note">
+        <h2 class="section-heading">Generated Quizzes</h2>
+        <div class="grid grid-2">
+            <?php foreach ($noteQuizzes as $quiz): ?>
+                <article class="card note-quiz-card">
+                    <h3>
+                        <a href="<?= e(url('quiz_view.php?id=' . (int) $quiz['id'])) ?>">
+                            <?= e((string) $quiz['title']) ?>
+                        </a>
+                    </h3>
+                    <p class="note-meta">
+                        <?= (int) $quiz['question_count'] ?> questions
+                        &middot; Created <?= e(date('M j, Y g:i A', strtotime((string) $quiz['created_at']))) ?>
+                    </p>
+                    <div class="card-action note-actions">
+                        <a href="<?= e(url('quiz_take.php?id=' . (int) $quiz['id'])) ?>" class="btn btn-primary btn-sm">Take Quiz</a>
+                        <a href="<?= e(url('quiz_view.php?id=' . (int) $quiz['id'])) ?>" class="btn btn-outline btn-sm">View Answers</a>
+                    </div>
+                </article>
+            <?php endforeach; ?>
+        </div>
+    </section>
+<?php endif; ?>
 
 <?php require __DIR__ . '/includes/footer.php'; ?>

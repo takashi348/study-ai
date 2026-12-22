@@ -60,6 +60,7 @@ CREATE TABLE IF NOT EXISTS quiz_questions (
     option_c VARCHAR(255) NOT NULL,
     option_d VARCHAR(255) NOT NULL,
     correct_option ENUM('A', 'B', 'C', 'D') NOT NULL,
+    explanation TEXT DEFAULT NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     KEY idx_quiz_questions_quiz_id (quiz_id),
     CONSTRAINT fk_quiz_questions_quiz

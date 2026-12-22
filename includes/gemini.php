@@ -1,0 +1,305 @@
+<?php
+/**
+ * Gemini API helper for generating and validating multiple-choice quizzes.
+ */
+
+declare(strict_types=1);
+
+$configPath = __DIR__ . '/../config/config.php';
+if (is_file($configPath)) {
+    require_once $configPath;
+}
+
+if (!defined('GEMINI_MODEL')) {
+    define('GEMINI_MODEL', 'gemini-3.5-flash-lite');
+}
+
+/**
+ * Generates 5 validated multiple-choice questions from a note using Gemini.
+ * Retries once automatically if the model returns malformed JSON or fails validation.
+ *
+ * @return array<int, array{
+ *     question: string,
+ *     options: array{A: string, B: string, C: string, D: string},
+ *     correct_option: string,
+ *     explanation: string
+ * }>
+ *
+ * @throws RuntimeException When the API key is missing, the request fails,
+ *                          or the output fails validation after retrying once.
+ */
+function generate_quiz_from_note(string $title, ?string $subject, string $content): array
+{
+    if (!defined('GEMINI_API_KEY') || trim((string) GEMINI_API_KEY) === '') {
+        throw new RuntimeException('Gemini API key is not configured. Please set GEMINI_API_KEY in config/config.php.');
+    }
+
+    if (!function_exists('curl_init')) {
+        throw new RuntimeException('The PHP cURL extension is required to call the Gemini API.');
+    }
+
+    $basePrompt = build_quiz_prompt($title, $subject, $content);
+    $lastError  = 'Malformed JSON response.';
+
+    for ($attempt = 1; $attempt <= 2; $attempt++) {
+        $prompt = $attempt === 1
+            ? $basePrompt
+            : $basePrompt . "\n\nYour previous response was invalid ({$lastError}). "
+              . 'Return ONLY valid strict JSON matching the exact schema with exactly 5 questions.';
+
+        $rawText = call_gemini_json($prompt);
+
+        try {
+            $decoded = decode_strict_json($rawText);
+            return validate_quiz_payload($decoded);
+        } catch (InvalidArgumentException $e) {
+            $lastError = $e->getMessage();
+            error_log(sprintf('Gemini quiz validation failed (attempt %d/2): %s', $attempt, $lastError));
+        }
+    }
+
+    throw new RuntimeException('The AI returned an invalid quiz format twice. Please try generating again.');
+}
+
+/**
+ * Builds the prompt sent to Gemini for quiz generation.
+ */
+function build_quiz_prompt(string $title, ?string $subject, string $content): string
+{
+    $subjectLine = ($subject !== null && trim($subject) !== '')
+        ? "Subject: {$subject}\n"
+        : '';
+
+    return <<<PROMPT
+You are a study assistant. Create exactly 5 multiple-choice questions based ONLY on the study note below.
+
+Requirements:
+- Return strict JSON only (no markdown fences, no commentary).
+- Root object must have a "questions" array containing exactly 5 objects.
+- Each question object must include:
+  - "question": string (clear, self-contained question)
+  - "options": object with exactly four keys "A", "B", "C", "D" (each a concise string, max 255 characters)
+  - "correct_option": string, strictly one of "A", "B", "C", or "D"
+  - "explanation": string (short explanation, 1-2 sentences, explaining why the correct answer is right)
+
+Note Title: {$title}
+{$subjectLine}Note Content:
+{$content}
+PROMPT;
+}
+
+/**
+ * Sends a prompt to the Gemini REST API requesting structured JSON output.
+ *
+ * @throws RuntimeException on network or API error.
+ */
+function call_gemini_json(string $prompt): string
+{
+    $endpoint = sprintf(
+        'https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent',
+        rawurlencode((string) GEMINI_MODEL)
+    );
+
+    $payload = [
+        'contents' => [
+            [
+                'parts' => [
+                    ['text' => $prompt],
+                ],
+            ],
+        ],
+        'generationConfig' => [
+            'temperature'      => 0.4,
+            'responseMimeType' => 'application/json',
+            'responseSchema'   => [
+                'type'       => 'OBJECT',
+                'required'   => ['questions'],
+                'properties' => [
+                    'questions' => [
+                        'type'     => 'ARRAY',
+                        'minItems' => 5,
+                        'maxItems' => 5,
+                        'items'    => [
+                            'type'       => 'OBJECT',
+                            'required'   => ['question', 'options', 'correct_option', 'explanation'],
+                            'properties' => [
+                                'question' => ['type' => 'STRING'],
+                                'options'  => [
+                                    'type'       => 'OBJECT',
+                                    'required'   => ['A', 'B', 'C', 'D'],
+                                    'properties' => [
+                                        'A' => ['type' => 'STRING'],
+                                        'B' => ['type' => 'STRING'],
+                                        'C' => ['type' => 'STRING'],
+                                        'D' => ['type' => 'STRING'],
+                                    ],
+                                ],
+                                'correct_option' => [
+                                    'type' => 'STRING',
+                                    'enum' => ['A', 'B', 'C', 'D'],
+                                ],
+                                'explanation' => ['type' => 'STRING'],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ],
+    ];
+
+    $encodedBody = json_encode($payload, JSON_UNESCAPED_UNICODE);
+    if ($encodedBody === false) {
+        throw new RuntimeException('Failed to encode the quiz request.');
+    }
+
+    $ch = curl_init($endpoint);
+    if ($ch === false) {
+        throw new RuntimeException('Unable to initialize HTTP client.');
+    }
+
+    curl_setopt_array($ch, [
+        CURLOPT_POST           => true,
+        CURLOPT_POSTFIELDS     => $encodedBody,
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_CONNECTTIMEOUT => 10,
+        CURLOPT_TIMEOUT        => 35,
+        CURLOPT_HTTPHEADER     => [
+            'Content-Type: application/json',
+            'x-goog-api-key: ' . (string) GEMINI_API_KEY,
+        ],
+    ]);
+
+    $responseBody = curl_exec($ch);
+    $curlError    = curl_error($ch);
+    $httpCode     = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+
+    if ($responseBody === false) {
+        error_log('Gemini cURL error: ' . $curlError);
+        throw new RuntimeException('Could not connect to Gemini. Please try again later.');
+    }
+
+    if ($httpCode < 200 || $httpCode >= 300) {
+        error_log(sprintf('Gemini HTTP %d error: %s', $httpCode, $responseBody));
+        throw new RuntimeException('Gemini could not generate a quiz right now. Please try again later.');
+    }
+
+    $apiData = json_decode($responseBody, true);
+    if (!is_array($apiData)) {
+        error_log('Gemini API wrapper JSON decode failed.');
+        throw new RuntimeException('Received an unexpected response from Gemini.');
+    }
+
+    $text = $apiData['candidates'][0]['content']['parts'][0]['text'] ?? null;
+    if (!is_string($text) || trim($text) === '') {
+        error_log('Gemini response missing candidate text.');
+        return '';
+    }
+
+    return $text;
+}
+
+/**
+ * Decodes JSON text, stripping accidental markdown code fences if present.
+ *
+ * @throws InvalidArgumentException when the text is not valid JSON.
+ */
+function decode_strict_json(string $text): mixed
+{
+    $cleaned = trim($text);
+    if ($cleaned === '') {
+        throw new InvalidArgumentException('Empty response text.');
+    }
+
+    // Strip optional ```json ... ``` fences just in case the model includes them.
+    if (preg_match('/^```(?:json)?\s*(.*?)\s*```$/is', $cleaned, $matches) === 1) {
+        $cleaned = trim($matches[1]);
+    }
+
+    try {
+        return json_decode($cleaned, true, 512, JSON_THROW_ON_ERROR);
+    } catch (JsonException $e) {
+        throw new InvalidArgumentException('Invalid JSON syntax: ' . $e->getMessage());
+    }
+}
+
+/**
+ * Validates that the decoded quiz payload has exactly 5 well-formed questions.
+ *
+ * @return array<int, array{
+ *     question: string,
+ *     options: array{A: string, B: string, C: string, D: string},
+ *     correct_option: string,
+ *     explanation: string
+ * }>
+ *
+ * @throws InvalidArgumentException when any validation rule fails.
+ */
+function validate_quiz_payload(mixed $data): array
+{
+    if (!is_array($data) || !isset($data['questions']) || !is_array($data['questions'])) {
+        throw new InvalidArgumentException('Missing "questions" array.');
+    }
+
+    $questions = $data['questions'];
+    if (count($questions) !== 5) {
+        throw new InvalidArgumentException('Expected exactly 5 questions, got ' . count($questions) . '.');
+    }
+
+    $validOptions = ['A', 'B', 'C', 'D'];
+    $normalized   = [];
+
+    foreach ($questions as $index => $item) {
+        $number = $index + 1;
+
+        if (!is_array($item)) {
+            throw new InvalidArgumentException("Question {$number} must be an object.");
+        }
+
+        $questionText = trim((string) ($item['question'] ?? ''));
+        if ($questionText === '') {
+            throw new InvalidArgumentException("Question {$number} is missing question text.");
+        }
+
+        if (!isset($item['options']) || !is_array($item['options'])) {
+            throw new InvalidArgumentException("Question {$number} is missing options.");
+        }
+
+        $cleanOptions = [];
+        foreach ($validOptions as $key) {
+            if (!array_key_exists($key, $item['options']) || !is_string($item['options'][$key])) {
+                throw new InvalidArgumentException("Question {$number} is missing option {$key}.");
+            }
+
+            $optionText = trim($item['options'][$key]);
+            if ($optionText === '') {
+                throw new InvalidArgumentException("Question {$number} option {$key} is empty.");
+            }
+
+            if (mb_strlen($optionText) > 255) {
+                throw new InvalidArgumentException("Question {$number} option {$key} exceeds 255 characters.");
+            }
+
+            $cleanOptions[$key] = $optionText;
+        }
+
+        $correct = strtoupper(trim((string) ($item['correct_option'] ?? '')));
+        if (!in_array($correct, $validOptions, true)) {
+            throw new InvalidArgumentException("Question {$number} has an invalid correct_option.");
+        }
+
+        $explanation = trim((string) ($item['explanation'] ?? ''));
+        if ($explanation === '') {
+            throw new InvalidArgumentException("Question {$number} is missing an explanation.");
+        }
+
+        $normalized[] = [
+            'question'       => $questionText,
+            'options'        => $cleanOptions,
+            'correct_option' => $correct,
+            'explanation'    => $explanation,
+        ];
+    }
+
+    return $normalized;
+}
