@@ -83,9 +83,12 @@ require __DIR__ . '/includes/header.php';
     </article>
 
     <article class="card">
-        <span class="badge">Schema Ready</span>
+        <span class="badge">Available</span>
         <h3>Quiz Results</h3>
-        <p>Track attempt scores and percentages over time with the <code>quiz_results</code> table.</p>
+        <p>Track past quiz scores and average accuracy by note or subject.</p>
+        <div class="card-action">
+            <a href="<?= e(url('progress.php')) ?>" class="btn btn-primary btn-sm">View Progress</a>
+        </div>
     </article>
 </section>
 

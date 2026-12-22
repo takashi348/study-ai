@@ -177,4 +177,118 @@ document.addEventListener('DOMContentLoaded', () => {
 
         render();
     }
+
+    // Interactive 3D flashcard deck controller
+    const flashcardApp = document.querySelector('[data-flashcard-app]');
+    if (flashcardApp) {
+        const cards = Array.from(flashcardApp.querySelectorAll('[data-flashcard]'));
+        const total = cards.length;
+        const counterEl = flashcardApp.querySelector('[data-fc-counter]');
+        const sideLabelEl = flashcardApp.querySelector('[data-fc-side-label]');
+        const progressEl = flashcardApp.querySelector('[data-fc-progress]');
+        const prevBtn = flashcardApp.querySelector('[data-fc-prev]');
+        const nextBtn = flashcardApp.querySelector('[data-fc-next]');
+        const shuffleBtn = flashcardApp.querySelector('[data-fc-shuffle]');
+        const flipView = flashcardApp.querySelector('[data-fc-flip-view]');
+        const listView = flashcardApp.querySelector('[data-fc-list-view]');
+        const modeBtns = Array.from(document.querySelectorAll('[data-fc-mode]'));
+
+        let order = cards.map((_, i) => i);
+        let pos = 0;
+
+        const currentCard = () => cards[order[pos]];
+
+        const renderDeck = () => {
+            cards.forEach((card) => {
+                card.classList.remove('is-current');
+            });
+
+            const active = currentCard();
+            if (active) {
+                active.classList.add('is-current');
+            }
+
+            if (counterEl) {
+                counterEl.textContent = `Card ${pos + 1} of ${total}`;
+            }
+
+            if (sideLabelEl) {
+                sideLabelEl.textContent = active && active.classList.contains('is-flipped') ? 'Definition' : 'Term';
+            }
+
+            if (progressEl) {
+                progressEl.style.width = `${total > 0 ? ((pos + 1) / total) * 100 : 0}%`;
+            }
+
+            if (prevBtn) prevBtn.disabled = pos === 0;
+            if (nextBtn) nextBtn.disabled = pos === total - 1;
+        };
+
+        const flipCurrent = () => {
+            const active = currentCard();
+            if (!active) return;
+            active.classList.toggle('is-flipped');
+            renderDeck();
+        };
+
+        const goTo = (nextPos) => {
+            if (nextPos < 0 || nextPos >= total) return;
+            const prev = currentCard();
+            if (prev) prev.classList.remove('is-flipped');
+            pos = nextPos;
+            renderDeck();
+        };
+
+        cards.forEach((card) => {
+            card.addEventListener('click', flipCurrent);
+            card.addEventListener('keydown', (event) => {
+                if (event.key === ' ' || event.key === 'Enter') {
+                    event.preventDefault();
+                    flipCurrent();
+                }
+            });
+        });
+
+        if (prevBtn) prevBtn.addEventListener('click', () => goTo(pos - 1));
+        if (nextBtn) nextBtn.addEventListener('click', () => goTo(pos + 1));
+
+        if (shuffleBtn) {
+            shuffleBtn.addEventListener('click', () => {
+                for (let i = order.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [order[i], order[j]] = [order[j], order[i]];
+                }
+                cards.forEach((card) => card.classList.remove('is-flipped'));
+                pos = 0;
+                renderDeck();
+            });
+        }
+
+        modeBtns.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const mode = btn.getAttribute('data-fc-mode') === 'list' ? 'list' : 'flip';
+                flashcardApp.setAttribute('data-mode', mode);
+                modeBtns.forEach((b) => b.classList.toggle('is-active', b === btn));
+                if (flipView) flipView.hidden = mode !== 'flip';
+                if (listView) listView.hidden = mode !== 'list';
+            });
+        });
+
+        document.addEventListener('keydown', (event) => {
+            if (flashcardApp.getAttribute('data-mode') !== 'flip') return;
+            const tag = (event.target && event.target.tagName) ? event.target.tagName.toLowerCase() : '';
+            if (tag === 'input' || tag === 'textarea' || tag === 'button') return;
+
+            if (event.key === 'ArrowLeft') {
+                goTo(pos - 1);
+            } else if (event.key === 'ArrowRight') {
+                goTo(pos + 1);
+            } else if (event.key === ' ') {
+                event.preventDefault();
+                flipCurrent();
+            }
+        });
+
+        renderDeck();
+    }
 });

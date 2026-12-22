@@ -52,6 +52,20 @@ $quizzesStmt->execute([
 ]);
 $noteQuizzes = $quizzesStmt->fetchAll();
 
+$decksStmt = $pdo->prepare(
+    'SELECT d.id, d.title, d.created_at, COUNT(f.id) AS card_count
+     FROM flashcard_decks d
+     LEFT JOIN flashcards f ON f.deck_id = d.id
+     WHERE d.note_id = :note_id AND d.user_id = :user_id
+     GROUP BY d.id, d.title, d.created_at
+     ORDER BY d.created_at DESC, d.id DESC'
+);
+$decksStmt->execute([
+    ':note_id' => $noteId,
+    ':user_id' => $userId,
+]);
+$noteDecks = $decksStmt->fetchAll();
+
 $pageTitle = (string) $note['title'];
 require __DIR__ . '/includes/header.php';
 ?>
@@ -80,6 +94,16 @@ require __DIR__ . '/includes/header.php';
             <?= csrf_field() ?>
             <input type="hidden" name="note_id" value="<?= (int) $note['id'] ?>">
             <button type="submit" class="btn btn-primary">Generate Quiz</button>
+        </form>
+        <form
+            action="<?= e(url('flashcards_generate.php')) ?>"
+            method="post"
+            class="inline-form"
+            data-loading-text="Generating..."
+        >
+            <?= csrf_field() ?>
+            <input type="hidden" name="note_id" value="<?= (int) $note['id'] ?>">
+            <button type="submit" class="btn btn-outline">Generate Flashcards</button>
         </form>
         <a href="<?= e(url('note_edit.php?id=' . (int) $note['id'])) ?>" class="btn btn-outline">Edit</a>
         <form
@@ -117,6 +141,30 @@ require __DIR__ . '/includes/header.php';
                     <div class="card-action note-actions">
                         <a href="<?= e(url('quiz_take.php?id=' . (int) $quiz['id'])) ?>" class="btn btn-primary btn-sm">Take Quiz</a>
                         <a href="<?= e(url('quiz_view.php?id=' . (int) $quiz['id'])) ?>" class="btn btn-outline btn-sm">View Answers</a>
+                    </div>
+                </article>
+            <?php endforeach; ?>
+        </div>
+    </section>
+<?php endif; ?>
+
+<?php if ($noteDecks): ?>
+    <section class="note-quizzes-section" aria-label="Generated flashcard decks for this note">
+        <h2 class="section-heading">Flashcard Decks</h2>
+        <div class="grid grid-2">
+            <?php foreach ($noteDecks as $deck): ?>
+                <article class="card note-quiz-card">
+                    <h3>
+                        <a href="<?= e(url('flashcards_view.php?id=' . (int) $deck['id'])) ?>">
+                            <?= e((string) $deck['title']) ?>
+                        </a>
+                    </h3>
+                    <p class="note-meta">
+                        <?= (int) $deck['card_count'] ?> cards
+                        &middot; Created <?= e(date('M j, Y g:i A', strtotime((string) $deck['created_at']))) ?>
+                    </p>
+                    <div class="card-action">
+                        <a href="<?= e(url('flashcards_view.php?id=' . (int) $deck['id'])) ?>" class="btn btn-primary btn-sm">Study Flashcards</a>
                     </div>
                 </article>
             <?php endforeach; ?>

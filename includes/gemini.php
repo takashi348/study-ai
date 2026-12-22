@@ -93,12 +93,48 @@ PROMPT;
  *
  * @throws RuntimeException on network or API error.
  */
-function call_gemini_json(string $prompt): string
+function call_gemini_json(string $prompt, ?array $responseSchema = null): string
 {
     $endpoint = sprintf(
         'https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent',
         rawurlencode((string) GEMINI_MODEL)
     );
+
+    if ($responseSchema === null) {
+        $responseSchema = [
+            'type'       => 'OBJECT',
+            'required'   => ['questions'],
+            'properties' => [
+                'questions' => [
+                    'type'     => 'ARRAY',
+                    'minItems' => 5,
+                    'maxItems' => 5,
+                    'items'    => [
+                        'type'       => 'OBJECT',
+                        'required'   => ['question', 'options', 'correct_option', 'explanation'],
+                        'properties' => [
+                            'question' => ['type' => 'STRING'],
+                            'options'  => [
+                                'type'       => 'OBJECT',
+                                'required'   => ['A', 'B', 'C', 'D'],
+                                'properties' => [
+                                    'A' => ['type' => 'STRING'],
+                                    'B' => ['type' => 'STRING'],
+                                    'C' => ['type' => 'STRING'],
+                                    'D' => ['type' => 'STRING'],
+                                ],
+                            ],
+                            'correct_option' => [
+                                'type' => 'STRING',
+                                'enum' => ['A', 'B', 'C', 'D'],
+                            ],
+                            'explanation' => ['type' => 'STRING'],
+                        ],
+                    ],
+                ],
+            ],
+        ];
+    }
 
     $payload = [
         'contents' => [
@@ -111,39 +147,7 @@ function call_gemini_json(string $prompt): string
         'generationConfig' => [
             'temperature'      => 0.4,
             'responseMimeType' => 'application/json',
-            'responseSchema'   => [
-                'type'       => 'OBJECT',
-                'required'   => ['questions'],
-                'properties' => [
-                    'questions' => [
-                        'type'     => 'ARRAY',
-                        'minItems' => 5,
-                        'maxItems' => 5,
-                        'items'    => [
-                            'type'       => 'OBJECT',
-                            'required'   => ['question', 'options', 'correct_option', 'explanation'],
-                            'properties' => [
-                                'question' => ['type' => 'STRING'],
-                                'options'  => [
-                                    'type'       => 'OBJECT',
-                                    'required'   => ['A', 'B', 'C', 'D'],
-                                    'properties' => [
-                                        'A' => ['type' => 'STRING'],
-                                        'B' => ['type' => 'STRING'],
-                                        'C' => ['type' => 'STRING'],
-                                        'D' => ['type' => 'STRING'],
-                                    ],
-                                ],
-                                'correct_option' => [
-                                    'type' => 'STRING',
-                                    'enum' => ['A', 'B', 'C', 'D'],
-                                ],
-                                'explanation' => ['type' => 'STRING'],
-                            ],
-                        ],
-                    ],
-                ],
-            ],
+            'responseSchema'   => $responseSchema,
         ],
     ];
 
@@ -298,6 +302,143 @@ function validate_quiz_payload(mixed $data): array
             'options'        => $cleanOptions,
             'correct_option' => $correct,
             'explanation'    => $explanation,
+        ];
+    }
+
+    return $normalized;
+}
+
+/**
+ * Generates term-and-definition flashcards from a note using Gemini.
+ * Retries once automatically if the model returns malformed JSON or fails validation.
+ *
+ * @return array<int, array{term: string, definition: string}>
+ *
+ * @throws RuntimeException When the API key is missing, the request fails,
+ *                          or the output fails validation after retrying once.
+ */
+function generate_flashcards_from_note(string $title, ?string $subject, string $content): array
+{
+    if (!defined('GEMINI_API_KEY') || trim((string) GEMINI_API_KEY) === '') {
+        throw new RuntimeException('Gemini API key is not configured. Please set GEMINI_API_KEY in config/config.php.');
+    }
+
+    if (!function_exists('curl_init')) {
+        throw new RuntimeException('The PHP cURL extension is required to call the Gemini API.');
+    }
+
+    $schema = [
+        'type'       => 'OBJECT',
+        'required'   => ['flashcards'],
+        'properties' => [
+            'flashcards' => [
+                'type'     => 'ARRAY',
+                'minItems' => 5,
+                'maxItems' => 12,
+                'items'    => [
+                    'type'       => 'OBJECT',
+                    'required'   => ['term', 'definition'],
+                    'properties' => [
+                        'term'       => ['type' => 'STRING'],
+                        'definition' => ['type' => 'STRING'],
+                    ],
+                ],
+            ],
+        ],
+    ];
+
+    $basePrompt = build_flashcards_prompt($title, $subject, $content);
+    $lastError  = 'Malformed JSON response.';
+
+    for ($attempt = 1; $attempt <= 2; $attempt++) {
+        $prompt = $attempt === 1
+            ? $basePrompt
+            : $basePrompt . "\n\nYour previous response was invalid ({$lastError}). "
+              . 'Return ONLY valid strict JSON matching the exact schema with 5 to 12 flashcards.';
+
+        $rawText = call_gemini_json($prompt, $schema);
+
+        try {
+            $decoded = decode_strict_json($rawText);
+            return validate_flashcards_payload($decoded);
+        } catch (InvalidArgumentException $e) {
+            $lastError = $e->getMessage();
+            error_log(sprintf('Gemini flashcards validation failed (attempt %d/2): %s', $attempt, $lastError));
+        }
+    }
+
+    throw new RuntimeException('The AI returned an invalid flashcard format twice. Please try generating again.');
+}
+
+/**
+ * Builds the prompt sent to Gemini for flashcard generation.
+ */
+function build_flashcards_prompt(string $title, ?string $subject, string $content): string
+{
+    $subjectLine = ($subject !== null && trim($subject) !== '')
+        ? "Subject: {$subject}\n"
+        : '';
+
+    return <<<PROMPT
+You are a study assistant. Create 8 helpful flashcards (term and definition pairs) based ONLY on the study note below.
+
+Requirements:
+- Return strict JSON only (no markdown fences, no commentary).
+- Root object must have a "flashcards" array containing 5 to 12 objects (aim for 8).
+- Each flashcard object must include:
+  - "term": string (key concept, word, or short prompt, max 255 characters)
+  - "definition": string (clear, concise explanation or answer, 1-2 sentences)
+
+Note Title: {$title}
+{$subjectLine}Note Content:
+{$content}
+PROMPT;
+}
+
+/**
+ * Validates that the decoded flashcard payload contains well-formed term/definition pairs.
+ *
+ * @return array<int, array{term: string, definition: string}>
+ *
+ * @throws InvalidArgumentException when any validation rule fails.
+ */
+function validate_flashcards_payload(mixed $data): array
+{
+    if (!is_array($data) || !isset($data['flashcards']) || !is_array($data['flashcards'])) {
+        throw new InvalidArgumentException('Missing "flashcards" array.');
+    }
+
+    $cards = $data['flashcards'];
+    if (count($cards) < 1 || count($cards) > 20) {
+        throw new InvalidArgumentException('Expected between 1 and 20 flashcards, got ' . count($cards) . '.');
+    }
+
+    $normalized = [];
+
+    foreach ($cards as $index => $item) {
+        $number = $index + 1;
+
+        if (!is_array($item)) {
+            throw new InvalidArgumentException("Flashcard {$number} must be an object.");
+        }
+
+        $term = trim((string) ($item['term'] ?? ''));
+        if ($term === '') {
+            throw new InvalidArgumentException("Flashcard {$number} is missing a term.");
+        }
+
+        if (mb_strlen($term) > 255) {
+            throw new InvalidArgumentException("Flashcard {$number} term exceeds 255 characters.");
+        }
+
+        $definition = trim((string) ($item['definition'] ?? ''));
+        if ($definition === '') {
+            throw new InvalidArgumentException("Flashcard {$number} is missing a definition.");
+        }
+
+        $normalized[] = [
+            'term'       => $term,
+            'definition' => $definition,
         ];
     }
 
