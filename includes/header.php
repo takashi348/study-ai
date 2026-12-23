@@ -46,7 +46,7 @@ $currentScript = basename($_SERVER['SCRIPT_NAME'] ?? '');
 
             <nav class="nav-menu" id="navMenu" aria-label="Main navigation">
                 <?php if ($user): ?>
-                    <?php $isNotesPage = in_array($currentScript, ['notes.php', 'note_create.php', 'note_view.php', 'note_edit.php'], true); ?>
+                    <?php $isNotesPage = in_array($currentScript, ['notes.php', 'note_create.php', 'note_view.php', 'note_edit.php', 'quiz_view.php', 'quiz_take.php', 'flashcards_view.php'], true); ?>
                     <a href="<?= e(url('dashboard.php')) ?>" class="nav-link<?= $currentScript === 'dashboard.php' ? ' is-active' : '' ?>">Dashboard</a>
                     <a href="<?= e(url('notes.php')) ?>" class="nav-link<?= $isNotesPage ? ' is-active' : '' ?>">Notes</a>
                     <a href="<?= e(url('progress.php')) ?>" class="nav-link<?= $currentScript === 'progress.php' ? ' is-active' : '' ?>">Progress</a>

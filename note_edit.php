@@ -65,21 +65,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if (!$errors) {
-        $updateStmt = $pdo->prepare(
-            'UPDATE notes
-             SET title = :title, subject = :subject, content = :content
-             WHERE id = :id AND user_id = :user_id'
-        );
-        $updateStmt->execute([
-            ':title'   => $title,
-            ':subject' => $subject !== '' ? $subject : null,
-            ':content' => $content,
-            ':id'      => $noteId,
-            ':user_id' => $userId,
-        ]);
+        try {
+            $updateStmt = $pdo->prepare(
+                'UPDATE notes
+                 SET title = :title, subject = :subject, content = :content
+                 WHERE id = :id AND user_id = :user_id'
+            );
+            $updateStmt->execute([
+                ':title'   => $title,
+                ':subject' => $subject !== '' ? $subject : null,
+                ':content' => $content,
+                ':id'      => $noteId,
+                ':user_id' => $userId,
+            ]);
 
-        set_flash('success', 'Note updated successfully.');
-        redirect('note_view.php?id=' . $noteId);
+            set_flash('success', 'Note updated successfully.');
+            redirect('note_view.php?id=' . $noteId);
+        } catch (PDOException $e) {
+            error_log('Failed to update note: ' . $e->getMessage());
+            $errors[] = 'Could not update your note. Please try again.';
+        }
     }
 }
 

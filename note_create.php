@@ -41,20 +41,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (!$errors) {
         $pdo = get_db();
-        $stmt = $pdo->prepare(
-            'INSERT INTO notes (user_id, title, subject, content)
-             VALUES (:user_id, :title, :subject, :content)'
-        );
-        $stmt->execute([
-            ':user_id' => $userId,
-            ':title'   => $title,
-            ':subject' => $subject !== '' ? $subject : null,
-            ':content' => $content,
-        ]);
 
-        $newNoteId = (int) $pdo->lastInsertId();
-        set_flash('success', 'Note created successfully.');
-        redirect('note_view.php?id=' . $newNoteId);
+        try {
+            $stmt = $pdo->prepare(
+                'INSERT INTO notes (user_id, title, subject, content)
+                 VALUES (:user_id, :title, :subject, :content)'
+            );
+            $stmt->execute([
+                ':user_id' => $userId,
+                ':title'   => $title,
+                ':subject' => $subject !== '' ? $subject : null,
+                ':content' => $content,
+            ]);
+
+            $newNoteId = (int) $pdo->lastInsertId();
+            set_flash('success', 'Note created successfully.');
+            redirect('note_view.php?id=' . $newNoteId);
+        } catch (PDOException $e) {
+            error_log('Failed to create note: ' . $e->getMessage());
+            $errors[] = 'Could not save your note. Please try again.';
+        }
     }
 }
 

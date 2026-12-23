@@ -27,19 +27,24 @@ if (!$noteId || $noteId < 1) {
 $user = current_user();
 $pdo  = get_db();
 
-$stmt = $pdo->prepare(
-    'DELETE FROM notes
-     WHERE id = :id AND user_id = :user_id'
-);
-$stmt->execute([
-    ':id'      => $noteId,
-    ':user_id' => $user['id'],
-]);
+try {
+    $stmt = $pdo->prepare(
+        'DELETE FROM notes
+         WHERE id = :id AND user_id = :user_id'
+    );
+    $stmt->execute([
+        ':id'      => $noteId,
+        ':user_id' => $user['id'],
+    ]);
 
-if ($stmt->rowCount() > 0) {
-    set_flash('success', 'Note deleted.');
-} else {
-    set_flash('error', 'Note not found.');
+    if ($stmt->rowCount() > 0) {
+        set_flash('success', 'Note deleted.');
+    } else {
+        set_flash('error', 'Note not found.');
+    }
+} catch (PDOException $e) {
+    error_log('Failed to delete note: ' . $e->getMessage());
+    set_flash('error', 'Could not delete the note. Please try again.');
 }
 
 redirect('notes.php');

@@ -8,6 +8,12 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../config/db.php';
 
+if (!headers_sent()) {
+    header('X-Content-Type-Options: nosniff');
+    header('X-Frame-Options: DENY');
+    header('Referrer-Policy: strict-origin-when-cross-origin');
+}
+
 if (session_status() === PHP_SESSION_NONE) {
     $isHttps = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
 
@@ -113,6 +119,7 @@ function current_user(): ?array
 function login_user(array $user): void
 {
     session_regenerate_id(true);
+    unset($_SESSION['csrf_token']);
     $_SESSION['user_id']    = (int) $user['id'];
     $_SESSION['user_name']  = (string) $user['full_name'];
     $_SESSION['user_email'] = (string) $user['email'];

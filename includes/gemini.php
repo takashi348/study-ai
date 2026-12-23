@@ -153,7 +153,7 @@ function call_gemini_json(string $prompt, ?array $responseSchema = null): string
 
     $encodedBody = json_encode($payload, JSON_UNESCAPED_UNICODE);
     if ($encodedBody === false) {
-        throw new RuntimeException('Failed to encode the quiz request.');
+        throw new RuntimeException('Failed to encode the AI request.');
     }
 
     $ch = curl_init($endpoint);
@@ -185,7 +185,7 @@ function call_gemini_json(string $prompt, ?array $responseSchema = null): string
 
     if ($httpCode < 200 || $httpCode >= 300) {
         error_log(sprintf('Gemini HTTP %d error: %s', $httpCode, $responseBody));
-        throw new RuntimeException('Gemini could not generate a quiz right now. Please try again later.');
+        throw new RuntimeException('Gemini could not complete the request right now. Please try again later.');
     }
 
     $apiData = json_decode($responseBody, true);
@@ -260,7 +260,10 @@ function validate_quiz_payload(mixed $data): array
             throw new InvalidArgumentException("Question {$number} must be an object.");
         }
 
-        $questionText = trim((string) ($item['question'] ?? ''));
+        if (!isset($item['question']) || !is_string($item['question'])) {
+            throw new InvalidArgumentException("Question {$number} is missing question text.");
+        }
+        $questionText = trim($item['question']);
         if ($questionText === '') {
             throw new InvalidArgumentException("Question {$number} is missing question text.");
         }
@@ -287,12 +290,18 @@ function validate_quiz_payload(mixed $data): array
             $cleanOptions[$key] = $optionText;
         }
 
-        $correct = strtoupper(trim((string) ($item['correct_option'] ?? '')));
+        if (!isset($item['correct_option']) || !is_string($item['correct_option'])) {
+            throw new InvalidArgumentException("Question {$number} has an invalid correct_option.");
+        }
+        $correct = strtoupper(trim($item['correct_option']));
         if (!in_array($correct, $validOptions, true)) {
             throw new InvalidArgumentException("Question {$number} has an invalid correct_option.");
         }
 
-        $explanation = trim((string) ($item['explanation'] ?? ''));
+        if (!isset($item['explanation']) || !is_string($item['explanation'])) {
+            throw new InvalidArgumentException("Question {$number} is missing an explanation.");
+        }
+        $explanation = trim($item['explanation']);
         if ($explanation === '') {
             throw new InvalidArgumentException("Question {$number} is missing an explanation.");
         }
@@ -422,7 +431,10 @@ function validate_flashcards_payload(mixed $data): array
             throw new InvalidArgumentException("Flashcard {$number} must be an object.");
         }
 
-        $term = trim((string) ($item['term'] ?? ''));
+        if (!isset($item['term']) || !is_string($item['term'])) {
+            throw new InvalidArgumentException("Flashcard {$number} is missing a term.");
+        }
+        $term = trim($item['term']);
         if ($term === '') {
             throw new InvalidArgumentException("Flashcard {$number} is missing a term.");
         }
@@ -431,7 +443,10 @@ function validate_flashcards_payload(mixed $data): array
             throw new InvalidArgumentException("Flashcard {$number} term exceeds 255 characters.");
         }
 
-        $definition = trim((string) ($item['definition'] ?? ''));
+        if (!isset($item['definition']) || !is_string($item['definition'])) {
+            throw new InvalidArgumentException("Flashcard {$number} is missing a definition.");
+        }
+        $definition = trim($item['definition']);
         if ($definition === '') {
             throw new InvalidArgumentException("Flashcard {$number} is missing a definition.");
         }

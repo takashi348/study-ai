@@ -93,24 +93,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $questions) {
 
         $percentage = round(($score / $total) * 100, 2);
 
-        $insertStmt = $pdo->prepare(
-            'INSERT INTO quiz_results (user_id, quiz_id, score, total_questions, percentage)
-             VALUES (:user_id, :quiz_id, :score, :total_questions, :percentage)'
-        );
-        $insertStmt->execute([
-            ':user_id'         => $userId,
-            ':quiz_id'         => $quizId,
-            ':score'           => $score,
-            ':total_questions' => $total,
-            ':percentage'      => $percentage,
-        ]);
+        try {
+            $insertStmt = $pdo->prepare(
+                'INSERT INTO quiz_results (user_id, quiz_id, score, total_questions, percentage)
+                 VALUES (:user_id, :quiz_id, :score, :total_questions, :percentage)'
+            );
+            $insertStmt->execute([
+                ':user_id'         => $userId,
+                ':quiz_id'         => $quizId,
+                ':score'           => $score,
+                ':total_questions' => $total,
+                ':percentage'      => $percentage,
+            ]);
 
-        $submitted = true;
-        $result    = [
-            'score'      => $score,
-            'total'      => $total,
-            'percentage' => $percentage,
-        ];
+            $submitted = true;
+            $result    = [
+                'score'      => $score,
+                'total'      => $total,
+                'percentage' => $percentage,
+            ];
+        } catch (PDOException $e) {
+            error_log('Failed to save quiz result: ' . $e->getMessage());
+            $errors[] = 'Could not save your quiz result. Please try submitting again.';
+        }
     }
 }
 
