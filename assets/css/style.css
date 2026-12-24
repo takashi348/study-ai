@@ -1216,6 +1216,95 @@ a:hover {
     color: var(--color-text-muted);
 }
 
+/* ---------------- Note File Upload ---------------- */
+
+.upload-card {
+    margin-bottom: 1.25rem;
+    background-color: var(--color-surface-muted);
+}
+
+.upload-card-title {
+    margin: 0 0 0.25rem;
+    font-size: 1.05rem;
+}
+
+.upload-hint {
+    margin: 0 0 0.85rem;
+    font-size: 0.85rem;
+}
+
+.file-input-row {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.file-input {
+    padding: 0.5rem 0.65rem;
+    background-color: var(--color-surface);
+}
+
+.upload-status {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    margin-top: 0.75rem;
+    padding: 0.65rem 0.85rem;
+    border-radius: var(--radius-sm);
+    font-size: 0.9rem;
+    font-weight: 500;
+    border: 1px solid transparent;
+}
+
+.upload-status.is-loading {
+    background-color: var(--color-info-bg);
+    border-color: var(--color-info-border);
+    color: var(--color-info-text);
+}
+
+.upload-status.is-success {
+    background-color: var(--color-success-bg);
+    border-color: var(--color-success-border);
+    color: var(--color-success-text);
+}
+
+.upload-status.is-error {
+    background-color: var(--color-error-bg);
+    border-color: var(--color-error-border);
+    color: var(--color-error-text);
+}
+
+.upload-spinner {
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: studymate-spin 0.7s linear infinite;
+}
+
+@keyframes studymate-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@media (min-width: 640px) {
+    .file-input-row {
+        flex-direction: row;
+        align-items: center;
+    }
+
+    .file-input-row .file-input {
+        flex: 1;
+    }
+
+    .file-input-row .btn {
+        white-space: nowrap;
+    }
+}
+
 /* ---------------- Responsive Breakpoints ---------------- */
 
 @media (min-width: 640px) {

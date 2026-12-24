@@ -14,6 +14,200 @@ if (!defined('GEMINI_MODEL')) {
     define('GEMINI_MODEL', 'gemini-3.5-flash-lite');
 }
 
+if (!defined('GEMINI_MAX_NOTE_CHARS')) {
+    define('GEMINI_MAX_NOTE_CHARS', 12000);
+}
+
+/**
+ * Caps note text length sent to Gemini to keep prompts within safe limits.
+ */
+function cap_note_text_for_gemini(string $content): string
+{
+    $trimmed = trim($content);
+    $limit   = (int) GEMINI_MAX_NOTE_CHARS;
+
+    if (mb_strlen($trimmed) <= $limit) {
+        return $trimmed;
+    }
+
+    return mb_substr($trimmed, 0, $limit) . "\n\n[Note truncated for length.]";
+}
+
+/**
+ * Scans a PDF or image file with Gemini and turns it into clean,
+ * structured study note content.
+ *
+ * @throws RuntimeException when the API key is missing, file read fails, or API fails.
+ */
+function extract_text_with_gemini(
+    string $filePath,
+    string $mimeType,
+    string $fileName = '',
+    ?string $subject = null
+): string {
+    if (!defined('GEMINI_API_KEY') || trim((string) GEMINI_API_KEY) === '') {
+        throw new RuntimeException('Gemini API key is not configured. Please set GEMINI_API_KEY in config/config.php.');
+    }
+
+    if (!function_exists('curl_init')) {
+        throw new RuntimeException('The PHP cURL extension is required to call the Gemini API.');
+    }
+
+    $bytes = @file_get_contents($filePath);
+    if ($bytes === false || $bytes === '') {
+        throw new RuntimeException('Could not read the uploaded file for scanning.');
+    }
+
+    $subjectContext = ($subject !== null && trim($subject) !== '')
+        ? "Subject: {$subject}\n"
+        : '';
+    $fileContext = $fileName !== '' ? "File: {$fileName}\n" : '';
+
+    $prompt = <<<PROMPT
+You are a study assistant. Read and scan the attached document carefully, then write clean, well-structured study notes from it.
+
+Formatting rules:
+- Write clear plain text only (do NOT use markdown symbols like **, ##, or ``` code fences).
+- Organize by clear section titles followed by concise bullet points starting with "- ".
+- Capture the main concepts, key facts, formulas/dates, and important term definitions faithfully based ONLY on the file.
+- Skip page numbers, watermarks, headers/footers, and repetitive filler.
+- Leave a blank line between sections.
+- If the file contains no readable study content, return an empty string.
+
+{$subjectContext}{$fileContext}
+PROMPT;
+
+    $parts = [
+        ['text' => $prompt],
+        [
+            'inlineData' => [
+                'mimeType' => $mimeType,
+                'data'     => base64_encode($bytes),
+            ],
+        ],
+    ];
+
+    return call_gemini_text($parts, 'Gemini media scan');
+}
+
+/**
+ * Reads extracted text from a .docx or .pptx file and uses Gemini to turn it
+ * into clean, well-structured study notes.
+ *
+ * @throws RuntimeException when the API key is missing or API fails.
+ */
+function summarize_note_text_with_gemini(
+    string $rawText,
+    string $fileName = '',
+    ?string $subject = null
+): string {
+    if (!defined('GEMINI_API_KEY') || trim((string) GEMINI_API_KEY) === '') {
+        throw new RuntimeException('Gemini API key is not configured. Please set GEMINI_API_KEY in config/config.php.');
+    }
+
+    if (!function_exists('curl_init')) {
+        throw new RuntimeException('The PHP cURL extension is required to call the Gemini API.');
+    }
+
+    $cappedText     = cap_note_text_for_gemini($rawText);
+    $subjectContext = ($subject !== null && trim($subject) !== '')
+        ? "Subject: {$subject}\n"
+        : '';
+    $fileContext = $fileName !== '' ? "File: {$fileName}\n" : '';
+
+    $prompt = <<<PROMPT
+You are a study assistant. Read and analyze the document content below, then rewrite it into clean, well-structured study notes.
+
+Formatting rules:
+- Write clear plain text only (do NOT use markdown symbols like **, ##, or ``` code fences).
+- Organize by clear section titles followed by concise bullet points starting with "- ".
+- Capture the main concepts, key facts, formulas/dates, and important term definitions faithfully based ONLY on the document.
+- Combine slide/paragraph material logically and remove repetitive filler.
+- Leave a blank line between sections.
+- If the document contains no readable study content, return an empty string.
+
+{$subjectContext}{$fileContext}Document Content:
+{$cappedText}
+PROMPT;
+
+    return call_gemini_text([['text' => $prompt]], 'Gemini document scan');
+}
+
+/**
+ * Sends a plain-text generation request to Gemini and returns the response text.
+ *
+ * @param array<int, array<string, mixed>> $parts
+ * @throws RuntimeException on network or API error.
+ */
+function call_gemini_text(array $parts, string $logLabel): string
+{
+    $endpoint = sprintf(
+        'https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent',
+        rawurlencode((string) GEMINI_MODEL)
+    );
+
+    $payload = [
+        'contents' => [
+            [
+                'parts' => $parts,
+            ],
+        ],
+        'generationConfig' => [
+            'temperature' => 0.2,
+        ],
+    ];
+
+    $encodedBody = json_encode($payload, JSON_UNESCAPED_UNICODE);
+    if ($encodedBody === false) {
+        throw new RuntimeException('Failed to encode the uploaded file for Gemini.');
+    }
+
+    $ch = curl_init($endpoint);
+    if ($ch === false) {
+        throw new RuntimeException('Unable to initialize HTTP client.');
+    }
+
+    curl_setopt_array($ch, [
+        CURLOPT_POST           => true,
+        CURLOPT_POSTFIELDS     => $encodedBody,
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_CONNECTTIMEOUT => 10,
+        CURLOPT_TIMEOUT        => 60,
+        CURLOPT_HTTPHEADER     => [
+            'Content-Type: application/json',
+            'x-goog-api-key: ' . (string) GEMINI_API_KEY,
+        ],
+    ]);
+
+    $responseBody = curl_exec($ch);
+    $curlError    = curl_error($ch);
+    $httpCode     = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+
+    if ($responseBody === false) {
+        error_log("{$logLabel} cURL error: " . $curlError);
+        throw new RuntimeException('Could not connect to Gemini to scan your file. Please try again later.');
+    }
+
+    if ($httpCode < 200 || $httpCode >= 300) {
+        error_log(sprintf('%s HTTP %d error: %s', $logLabel, $httpCode, $responseBody));
+        throw new RuntimeException('Gemini could not scan this file right now. Please try again later.');
+    }
+
+    $apiData = json_decode($responseBody, true);
+    if (!is_array($apiData)) {
+        error_log("{$logLabel} JSON decode failed.");
+        throw new RuntimeException('Received an unexpected response from Gemini.');
+    }
+
+    $text = $apiData['candidates'][0]['content']['parts'][0]['text'] ?? null;
+    if (!is_string($text)) {
+        return '';
+    }
+
+    return trim($text);
+}
+
 /**
  * Generates 5 validated multiple-choice questions from a note using Gemini.
  * Retries once automatically if the model returns malformed JSON or fails validation.
@@ -66,7 +260,8 @@ function generate_quiz_from_note(string $title, ?string $subject, string $conten
  */
 function build_quiz_prompt(string $title, ?string $subject, string $content): string
 {
-    $subjectLine = ($subject !== null && trim($subject) !== '')
+    $cappedContent = cap_note_text_for_gemini($content);
+    $subjectLine   = ($subject !== null && trim($subject) !== '')
         ? "Subject: {$subject}\n"
         : '';
 
@@ -84,7 +279,7 @@ Requirements:
 
 Note Title: {$title}
 {$subjectLine}Note Content:
-{$content}
+{$cappedContent}
 PROMPT;
 }
 
@@ -384,7 +579,8 @@ function generate_flashcards_from_note(string $title, ?string $subject, string $
  */
 function build_flashcards_prompt(string $title, ?string $subject, string $content): string
 {
-    $subjectLine = ($subject !== null && trim($subject) !== '')
+    $cappedContent = cap_note_text_for_gemini($content);
+    $subjectLine   = ($subject !== null && trim($subject) !== '')
         ? "Subject: {$subject}\n"
         : '';
 
@@ -400,7 +596,7 @@ Requirements:
 
 Note Title: {$title}
 {$subjectLine}Note Content:
-{$content}
+{$cappedContent}
 PROMPT;
 }
 

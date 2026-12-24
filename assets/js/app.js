@@ -68,6 +68,82 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
+    // Automatic file upload & text extraction on note creation
+    const fileInput = document.querySelector('[data-auto-extract-url]');
+    if (fileInput) {
+        const statusEl = document.querySelector('[data-upload-status]');
+        const titleInput = document.getElementById('title');
+        const subjectInput = document.getElementById('subject');
+        const contentInput = document.getElementById('content');
+        const extractUrl = fileInput.getAttribute('data-auto-extract-url') || '';
+        const csrfToken = fileInput.getAttribute('data-csrf-token') || '';
+
+        const setStatus = (type, message) => {
+            if (!statusEl) return;
+            statusEl.hidden = false;
+            statusEl.className = `upload-status is-${type}`;
+            statusEl.textContent = '';
+
+            if (type === 'loading') {
+                const spinner = document.createElement('span');
+                spinner.className = 'upload-spinner';
+                spinner.setAttribute('aria-hidden', 'true');
+                statusEl.appendChild(spinner);
+            }
+
+            const textNode = document.createElement('span');
+            textNode.textContent = message;
+            statusEl.appendChild(textNode);
+        };
+
+        fileInput.addEventListener('change', async () => {
+            const file = fileInput.files && fileInput.files[0];
+            if (!file || !extractUrl) return;
+
+            const formData = new FormData();
+            formData.append('csrf_token', csrfToken);
+            formData.append('note_file', file);
+
+            fileInput.disabled = true;
+            setStatus('loading', 'Reading your file...');
+
+            try {
+                const response = await fetch(extractUrl, {
+                    method: 'POST',
+                    body: formData,
+                });
+
+                const data = await response.json().catch(() => null);
+
+                if (!response.ok || !data || !data.ok) {
+                    const errMsg = (data && data.error)
+                        ? data.error
+                        : 'Could not extract text from this file. Please try again.';
+                    setStatus('error', errMsg);
+                    return;
+                }
+
+                if (contentInput) {
+                    contentInput.value = data.text || '';
+                }
+
+                if (titleInput && titleInput.value.trim() === '' && data.suggested_title) {
+                    titleInput.value = data.suggested_title;
+                }
+
+                setStatus(
+                    'success',
+                    `Text extracted from your ${data.file_type || 'uploaded'} file. Review and edit it below before saving.`
+                );
+            } catch (err) {
+                setStatus('error', 'Network error while uploading your file. Please try again.');
+            } finally {
+                fileInput.disabled = false;
+                fileInput.value = '';
+            }
+        });
+    }
+
     // Interactive quiz taker (one-at-a-time or all-at-once mode)
     const quizForm = document.querySelector('[data-quiz-form]');
     if (quizForm) {

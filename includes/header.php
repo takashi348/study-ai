@@ -6,7 +6,7 @@
 
 declare(strict_types=1);
 
-$title = isset($pageTitle) && $pageTitle !== ''
+$htmlTitle = isset($pageTitle) && $pageTitle !== ''
     ? $pageTitle . ' | ' . APP_NAME
     : APP_NAME;
 
@@ -19,7 +19,7 @@ $currentScript = basename($_SERVER['SCRIPT_NAME'] ?? '');
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?= e($title) ?></title>
+    <title><?= e($htmlTitle) ?></title>
     <link rel="stylesheet" href="<?= e(url('assets/css/style.css')) ?>">
     <script src="<?= e(url('assets/js/app.js')) ?>" defer></script>
 </head>
