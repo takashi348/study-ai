@@ -208,7 +208,7 @@ require __DIR__ . '/includes/header.php';
                     <div class="quiz-progress-track" aria-hidden="true">
                         <div
                             class="quiz-progress-fill <?= e($fillClass) ?>"
-                            style="width: <?= e(number_format(min(100, max(0, $rowAvg)), 1)) ?>%"
+                            data-progress-width="<?= e(number_format(min(100, max(0, $rowAvg)), 1)) ?>"
                         ></div>
                     </div>
 

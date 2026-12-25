@@ -549,6 +549,15 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
+    // Apply dynamic progress bar widths from data attributes (avoids inline styles in PHP)
+    document.querySelectorAll('[data-progress-width]').forEach((bar) => {
+        const value = parseFloat(bar.getAttribute('data-progress-width') || '0');
+        if (Number.isFinite(value)) {
+            const clamped = Math.max(0, Math.min(100, value));
+            bar.style.width = `${clamped}%`;
+        }
+    });
+
     // Register PWA service worker
     if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {
