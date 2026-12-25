@@ -85,6 +85,14 @@ require __DIR__ . '/includes/header.php';
     </div>
 
     <div class="note-actions">
+        <button
+            type="button"
+            class="btn btn-outline"
+            data-explain-btn
+            data-explain-url="<?= e(url('note_explain.php')) ?>"
+            data-note-id="<?= (int) $note['id'] ?>"
+            data-csrf-token="<?= e(csrf_token()) ?>"
+        >Explain simply</button>
         <form
             action="<?= e(url('quiz_generate.php')) ?>"
             method="post"
@@ -120,8 +128,24 @@ require __DIR__ . '/includes/header.php';
 </div>
 
 <article class="card note-detail-card">
-    <div class="note-content"><?= nl2br(e((string) $note['content'])) ?></div>
+    <div class="note-content" data-note-content><?= nl2br(e((string) $note['content'])) ?></div>
 </article>
+
+<section class="card explain-panel" data-explain-panel aria-live="polite" hidden>
+    <div class="explain-panel-header">
+        <h2>Simple Explanation</h2>
+        <button type="button" class="alert-close" data-explain-close aria-label="Close explanation">&times;</button>
+    </div>
+
+    <div class="upload-status" data-explain-status role="status" hidden></div>
+
+    <div class="explain-result" data-explain-result hidden></div>
+
+    <div class="explain-actions" data-explain-actions hidden>
+        <button type="button" class="btn btn-primary btn-sm" data-explain-save>Save to Note</button>
+        <button type="button" class="btn btn-outline btn-sm" data-explain-retry>Regenerate</button>
+    </div>
+</section>
 
 <?php if ($noteQuizzes): ?>
     <section class="note-quizzes-section" aria-label="Generated quizzes for this note">

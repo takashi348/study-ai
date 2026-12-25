@@ -134,6 +134,51 @@ PROMPT;
 }
 
 /**
+ * Generates a beginner-friendly explanation with a short example for a note.
+ *
+ * @throws RuntimeException when the API key is missing, cURL is unavailable, or API fails.
+ */
+function explain_note_simply_with_gemini(
+    string $title,
+    ?string $subject,
+    string $content
+): string {
+    if (!defined('GEMINI_API_KEY') || trim((string) GEMINI_API_KEY) === '') {
+        throw new RuntimeException('Gemini API key is not configured. Please set GEMINI_API_KEY in config/config.php.');
+    }
+
+    if (!function_exists('curl_init')) {
+        throw new RuntimeException('The PHP cURL extension is required to call the Gemini API.');
+    }
+
+    $cappedText     = cap_note_text_for_gemini($content);
+    $subjectContext = ($subject !== null && trim($subject) !== '')
+        ? "Subject: {$subject}\n"
+        : '';
+
+    $prompt = <<<PROMPT
+You are a patient tutor. Explain the study note below in simple, beginner-friendly language that anyone can understand.
+
+Requirements:
+- Write clear plain text only (do NOT use markdown symbols like **, ##, or ``` code fences).
+- Start with a short, easy-to-follow explanation using everyday words (1-2 short paragraphs).
+- Include one brief, concrete real-world example labeled "Example:" on its own line.
+- Keep it accurate to the note content and concise.
+
+Note Title: {$title}
+{$subjectContext}Note Content:
+{$cappedText}
+PROMPT;
+
+    $text = call_gemini_text([['text' => $prompt]], 'Gemini explain simply');
+    if (trim($text) === '') {
+        throw new RuntimeException('Gemini returned an empty explanation. Please try again.');
+    }
+
+    return trim($text);
+}
+
+/**
  * Sends a plain-text generation request to Gemini and returns the response text.
  *
  * @param array<int, array<string, mixed>> $parts

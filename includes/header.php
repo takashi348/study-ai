@@ -18,8 +18,12 @@ $currentScript = basename($_SERVER['SCRIPT_NAME'] ?? '');
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#4f46e5">
+    <meta name="mobile-web-app-capable" content="yes">
     <title><?= e($htmlTitle) ?></title>
+    <link rel="manifest" href="<?= e(url('manifest.json')) ?>">
+    <link rel="apple-touch-icon" href="<?= e(url('assets/icons/icon-192.png')) ?>">
     <link rel="stylesheet" href="<?= e(url('assets/css/style.css')) ?>">
     <script src="<?= e(url('assets/js/app.js')) ?>" defer></script>
 </head>

@@ -1290,6 +1290,79 @@ a:hover {
     }
 }
 
+/* ---------------- Explain Simply Panel ---------------- */
+
+.explain-panel {
+    margin-top: 1.25rem;
+    border-color: #c7d2fe;
+    background-color: var(--color-primary-soft);
+}
+
+.explain-panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.explain-panel-header h2 {
+    margin: 0;
+    font-size: 1.1rem;
+    color: var(--color-primary);
+}
+
+.explain-result {
+    margin-top: 0.85rem;
+    line-height: 1.7;
+    color: var(--color-text);
+    word-break: break-word;
+}
+
+.explain-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+    margin-top: 1rem;
+}
+
+/* ---------------- Mobile / PWA Polish ---------------- */
+
+.site-header {
+    padding-top: env(safe-area-inset-top);
+}
+
+.site-footer {
+    padding-bottom: calc(1.15rem + env(safe-area-inset-bottom));
+}
+
+@media (max-width: 639px) {
+    .btn {
+        min-height: 44px;
+    }
+
+    .mode-toggle {
+        width: 100%;
+    }
+
+    .mode-btn {
+        flex: 1;
+        justify-content: center;
+        min-height: 40px;
+    }
+
+    .quiz-nav-bar {
+        flex-wrap: wrap;
+    }
+
+    .flashcard-controls {
+        flex-wrap: wrap;
+    }
+
+    .flashcard-inner {
+        min-height: 250px;
+    }
+}
+
 @media (min-width: 640px) {
     .file-input-row {
         flex-direction: row;

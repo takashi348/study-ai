@@ -1,0 +1,25 @@
+{
+  "name": "StudyMate",
+  "short_name": "StudyMate",
+  "description": "Organize study notes, practice AI quizzes, review flashcards, and track your progress.",
+  "start_url": "/study-ai/index.php",
+  "scope": "/study-ai/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f4f6fb",
+  "theme_color": "#4f46e5",
+  "icons": [
+    {
+      "src": "/study-ai/assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/study-ai/assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

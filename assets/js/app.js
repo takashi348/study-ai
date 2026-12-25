@@ -103,9 +103,12 @@ document.addEventListener('DOMContentLoaded', () => {
             const formData = new FormData();
             formData.append('csrf_token', csrfToken);
             formData.append('note_file', file);
+            if (subjectInput && subjectInput.value.trim() !== '') {
+                formData.append('subject', subjectInput.value.trim());
+            }
 
             fileInput.disabled = true;
-            setStatus('loading', 'Reading your file...');
+            setStatus('loading', 'AI is scanning your file...');
 
             try {
                 const response = await fetch(extractUrl, {
@@ -118,7 +121,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (!response.ok || !data || !data.ok) {
                     const errMsg = (data && data.error)
                         ? data.error
-                        : 'Could not extract text from this file. Please try again.';
+                        : 'Could not scan this file. Please try again.';
                     setStatus('error', errMsg);
                     return;
                 }
@@ -133,7 +136,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 setStatus(
                     'success',
-                    `Text extracted from your ${data.file_type || 'uploaded'} file. Review and edit it below before saving.`
+                    `Study note generated from your ${data.file_type || 'uploaded'} file. Review and edit it below before saving.`
                 );
             } catch (err) {
                 setStatus('error', 'Network error while uploading your file. Please try again.');
@@ -366,5 +369,139 @@ document.addEventListener('DOMContentLoaded', () => {
         });
 
         renderDeck();
+    }
+
+    // "Explain simply" panel on note view
+    const explainBtn = document.querySelector('[data-explain-btn]');
+    const explainPanel = document.querySelector('[data-explain-panel]');
+    if (explainBtn && explainPanel) {
+        const statusEl = explainPanel.querySelector('[data-explain-status]');
+        const resultEl = explainPanel.querySelector('[data-explain-result]');
+        const actionsEl = explainPanel.querySelector('[data-explain-actions]');
+        const saveBtn = explainPanel.querySelector('[data-explain-save]');
+        const retryBtn = explainPanel.querySelector('[data-explain-retry]');
+        const closeBtn = explainPanel.querySelector('[data-explain-close]');
+        const noteContentEl = document.querySelector('[data-note-content]');
+
+        const explainUrl = explainBtn.getAttribute('data-explain-url') || '';
+        const noteId = explainBtn.getAttribute('data-note-id') || '';
+        const csrfToken = explainBtn.getAttribute('data-csrf-token') || '';
+        let latestExplanation = '';
+
+        const renderPlainTextWithBreaks = (el, text) => {
+            el.textContent = '';
+            const lines = String(text).split(/\r?\n/);
+            lines.forEach((line, idx) => {
+                el.appendChild(document.createTextNode(line));
+                if (idx < lines.length - 1) {
+                    el.appendChild(document.createElement('br'));
+                }
+            });
+        };
+
+        const setExplainStatus = (type, message) => {
+            if (!statusEl) return;
+            statusEl.hidden = false;
+            statusEl.className = `upload-status is-${type}`;
+            statusEl.textContent = '';
+            if (type === 'loading') {
+                const spinner = document.createElement('span');
+                spinner.className = 'upload-spinner';
+                spinner.setAttribute('aria-hidden', 'true');
+                statusEl.appendChild(spinner);
+            }
+            const span = document.createElement('span');
+            span.textContent = message;
+            statusEl.appendChild(span);
+        };
+
+        const runExplain = async () => {
+            if (!explainUrl || !noteId) return;
+            explainPanel.hidden = false;
+            if (resultEl) resultEl.hidden = true;
+            if (actionsEl) actionsEl.hidden = true;
+            if (saveBtn) {
+                saveBtn.disabled = false;
+                saveBtn.textContent = 'Save to Note';
+            }
+            explainBtn.disabled = true;
+            setExplainStatus('loading', 'Creating a simple explanation...');
+
+            const formData = new FormData();
+            formData.append('csrf_token', csrfToken);
+            formData.append('note_id', noteId);
+            formData.append('action', 'explain');
+
+            try {
+                const res = await fetch(explainUrl, { method: 'POST', body: formData });
+                const data = await res.json().catch(() => null);
+                if (!res.ok || !data || !data.ok) {
+                    setExplainStatus('error', (data && data.error) ? data.error : 'Could not generate an explanation. Please try again.');
+                    return;
+                }
+
+                latestExplanation = data.explanation || '';
+                if (statusEl) statusEl.hidden = true;
+                if (resultEl) {
+                    renderPlainTextWithBreaks(resultEl, latestExplanation);
+                    resultEl.hidden = false;
+                }
+                if (actionsEl) actionsEl.hidden = false;
+            } catch (err) {
+                setExplainStatus('error', 'Network error while contacting Gemini. Please try again.');
+            } finally {
+                explainBtn.disabled = false;
+            }
+        };
+
+        explainBtn.addEventListener('click', runExplain);
+        if (retryBtn) retryBtn.addEventListener('click', runExplain);
+        if (closeBtn) closeBtn.addEventListener('click', () => { explainPanel.hidden = true; });
+
+        if (saveBtn) {
+            saveBtn.addEventListener('click', async () => {
+                if (!latestExplanation) return;
+                saveBtn.disabled = true;
+                saveBtn.textContent = 'Saving...';
+
+                const formData = new FormData();
+                formData.append('csrf_token', csrfToken);
+                formData.append('note_id', noteId);
+                formData.append('action', 'save');
+                formData.append('explanation', latestExplanation);
+
+                try {
+                    const res = await fetch(explainUrl, { method: 'POST', body: formData });
+                    const data = await res.json().catch(() => null);
+                    if (!res.ok || !data || !data.ok) {
+                        saveBtn.disabled = false;
+                        saveBtn.textContent = 'Save to Note';
+                        setExplainStatus('error', (data && data.error) ? data.error : 'Could not save to your note.');
+                        return;
+                    }
+
+                    if (noteContentEl && data.content) {
+                        renderPlainTextWithBreaks(noteContentEl, data.content);
+                    }
+                    saveBtn.textContent = 'Saved to Note';
+                    setExplainStatus('success', data.message || 'Simple explanation saved to your note.');
+                } catch (err) {
+                    saveBtn.disabled = false;
+                    saveBtn.textContent = 'Save to Note';
+                    setExplainStatus('error', 'Network error while saving. Please try again.');
+                }
+            });
+        }
+    }
+
+    // Register PWA service worker
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+            navigator.serviceWorker
+                .register('/study-ai/sw.js', { scope: '/study-ai/' })
+                .catch((err) => {
+                    console.warn('Service worker registration failed:', err);
+                });
+        });
     }
 });
