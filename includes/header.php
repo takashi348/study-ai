@@ -54,6 +54,9 @@ $currentScript = basename($_SERVER['SCRIPT_NAME'] ?? '');
                     <a href="<?= e(url('dashboard.php')) ?>" class="nav-link<?= $currentScript === 'dashboard.php' ? ' is-active' : '' ?>">Dashboard</a>
                     <a href="<?= e(url('notes.php')) ?>" class="nav-link<?= $isNotesPage ? ' is-active' : '' ?>">Notes</a>
                     <a href="<?= e(url('progress.php')) ?>" class="nav-link<?= $currentScript === 'progress.php' ? ' is-active' : '' ?>">Progress</a>
+                    <?php if (is_admin()): ?>
+                        <a href="<?= e(url('admin.php')) ?>" class="nav-link<?= $currentScript === 'admin.php' ? ' is-active' : '' ?>">Admin</a>
+                    <?php endif; ?>
                     <span class="nav-user">Hi, <?= e($user['full_name']) ?></span>
                     <form action="<?= e(url('logout.php')) ?>" method="post" class="nav-logout-form">
                         <?= csrf_field() ?>

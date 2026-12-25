@@ -24,7 +24,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         $pdo  = get_db();
         $stmt = $pdo->prepare(
-            'SELECT id, full_name, email, password_hash
+            'SELECT id, full_name, email, password_hash, role
              FROM users
              WHERE email = :email
              LIMIT 1'

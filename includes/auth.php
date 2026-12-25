@@ -109,7 +109,65 @@ function current_user(): ?array
         'id'        => $_SESSION['user_id'],
         'full_name' => (string) ($_SESSION['user_name'] ?? ''),
         'email'     => (string) ($_SESSION['user_email'] ?? ''),
+        'role'      => (string) ($_SESSION['user_role'] ?? 'user'),
     ];
+}
+
+/**
+ * Returns true if the current user is an admin (verified against the database
+ * so role updates take effect immediately without requiring re-login).
+ */
+function is_admin(): bool
+{
+    if (!is_logged_in()) {
+        return false;
+    }
+
+    static $cachedUserId = null;
+    static $cachedResult = null;
+
+    $userId = (int) $_SESSION['user_id'];
+    if ($cachedUserId === $userId && $cachedResult !== null) {
+        return $cachedResult;
+    }
+
+    try {
+        $pdo  = get_db();
+        $stmt = $pdo->prepare('SELECT role FROM users WHERE id = :id LIMIT 1');
+        $stmt->execute([':id' => $userId]);
+        $role = $stmt->fetchColumn();
+        $isAdmin = ($role === 'admin');
+        $_SESSION['user_role'] = $isAdmin ? 'admin' : 'user';
+    } catch (PDOException $e) {
+        error_log('Failed to check admin role: ' . $e->getMessage());
+        $isAdmin = false;
+    }
+
+    $cachedUserId = $userId;
+    $cachedResult = $isAdmin;
+
+    return $isAdmin;
+}
+
+/**
+ * Ensures the visitor is a logged-in admin; otherwise responds with HTTP 403.
+ */
+function require_admin(): void
+{
+    require_login();
+
+    if (!is_admin()) {
+        http_response_code(403);
+        $pageTitle = 'Not Allowed';
+        require __DIR__ . '/header.php';
+        echo '<section class="card empty-state">';
+        echo '<h1>Not Allowed</h1>';
+        echo '<p>You do not have permission to access this admin page.</p>';
+        echo '<a href="' . e(url('dashboard.php')) . '" class="btn btn-primary">Back to Dashboard</a>';
+        echo '</section>';
+        require __DIR__ . '/footer.php';
+        exit;
+    }
 }
 
 /**
@@ -123,6 +181,7 @@ function login_user(array $user): void
     $_SESSION['user_id']    = (int) $user['id'];
     $_SESSION['user_name']  = (string) $user['full_name'];
     $_SESSION['user_email'] = (string) $user['email'];
+    $_SESSION['user_role']  = (($user['role'] ?? 'user') === 'admin') ? 'admin' : 'user';
 }
 
 /**
