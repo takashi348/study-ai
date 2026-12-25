@@ -93,16 +93,7 @@ require __DIR__ . '/includes/header.php';
             data-note-id="<?= (int) $note['id'] ?>"
             data-csrf-token="<?= e(csrf_token()) ?>"
         >Explain simply</button>
-        <form
-            action="<?= e(url('quiz_generate.php')) ?>"
-            method="post"
-            class="inline-form"
-            data-loading-text="Generating..."
-        >
-            <?= csrf_field() ?>
-            <input type="hidden" name="note_id" value="<?= (int) $note['id'] ?>">
-            <button type="submit" class="btn btn-primary">Generate Quiz</button>
-        </form>
+        <a href="<?= e(url('quiz_generate.php?note_id=' . (int) $note['id'])) ?>" class="btn btn-primary">Generate Quiz</a>
         <form
             action="<?= e(url('flashcards_generate.php')) ?>"
             method="post"

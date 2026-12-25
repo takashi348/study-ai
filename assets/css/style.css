@@ -1363,6 +1363,120 @@ a:hover {
     }
 }
 
+/* ---------------- Custom Quiz Builder & Review ---------------- */
+
+.difficulty-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+}
+
+.difficulty-option {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.55rem 1rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background-color: var(--color-surface);
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.difficulty-option:hover {
+    border-color: var(--color-primary);
+    background-color: var(--color-primary-soft);
+}
+
+.builder-counts-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.5rem;
+}
+
+.builder-counts-header .form-label {
+    margin-bottom: 0;
+}
+
+.builder-total {
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--color-primary);
+}
+
+.builder-total.is-invalid {
+    color: #dc2626;
+}
+
+.builder-counts-grid {
+    display: grid;
+    gap: 0.65rem;
+}
+
+.builder-count-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.65rem 0.9rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background-color: var(--color-surface-muted);
+}
+
+.builder-count-label {
+    font-weight: 600;
+    color: var(--color-text);
+}
+
+.builder-count-input {
+    width: 90px;
+    text-align: center;
+}
+
+.question-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-bottom: 0.45rem;
+}
+
+.review-line {
+    margin: 0.45rem 0;
+    color: var(--color-text);
+    line-height: 1.6;
+}
+
+.quiz-feedback {
+    margin: 0.85rem 0 0;
+    padding: 0.65rem 0.85rem;
+    border-radius: var(--radius-sm);
+    background-color: var(--color-info-bg);
+    border: 1px solid var(--color-info-border);
+    color: var(--color-info-text);
+    font-size: 0.92rem;
+}
+
+.progress-card-link {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+    color: inherit;
+    text-decoration: none;
+}
+
+.progress-card-link:hover {
+    text-decoration: none;
+}
+
+.progress-card-actions {
+    padding-top: 0.65rem;
+    border-top: 1px solid var(--color-border);
+}
+
 @media (min-width: 640px) {
     .file-input-row {
         flex-direction: row;

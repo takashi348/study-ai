@@ -193,32 +193,42 @@ require __DIR__ . '/includes/header.php';
                 $isActive  = ($filterSubject !== '' && $filterSubject === $label);
             }
             ?>
-            <a
-                href="<?= e($filterUrl) ?>"
-                class="card progress-card<?= $isActive ? ' is-active' : '' ?>"
-            >
-                <div class="progress-card-top">
-                    <div>
-                        <h3 class="progress-card-title"><?= e($label) ?></h3>
-                        <?php if ($groupBy === 'note' && !empty($row['sub_label'])): ?>
-                            <span class="note-meta"><?= e((string) $row['sub_label']) ?></span>
-                        <?php endif; ?>
+            <div class="card progress-card<?= $isActive ? ' is-active' : '' ?>">
+                <a href="<?= e($filterUrl) ?>" class="progress-card-link">
+                    <div class="progress-card-top">
+                        <div>
+                            <h3 class="progress-card-title"><?= e($label) ?></h3>
+                            <?php if ($groupBy === 'note' && !empty($row['sub_label'])): ?>
+                                <span class="note-meta"><?= e((string) $row['sub_label']) ?></span>
+                            <?php endif; ?>
+                        </div>
+                        <span class="progress-card-pct"><?= e(number_format($rowAvg, 1)) ?>%</span>
                     </div>
-                    <span class="progress-card-pct"><?= e(number_format($rowAvg, 1)) ?>%</span>
-                </div>
 
-                <div class="quiz-progress-track" aria-hidden="true">
-                    <div
-                        class="quiz-progress-fill <?= e($fillClass) ?>"
-                        style="width: <?= e(number_format(min(100, max(0, $rowAvg)), 1)) ?>%"
-                    ></div>
-                </div>
+                    <div class="quiz-progress-track" aria-hidden="true">
+                        <div
+                            class="quiz-progress-fill <?= e($fillClass) ?>"
+                            style="width: <?= e(number_format(min(100, max(0, $rowAvg)), 1)) ?>%"
+                        ></div>
+                    </div>
 
-                <div class="progress-card-meta">
-                    <span><?= $rowCount ?> <?= $rowCount === 1 ? 'attempt' : 'attempts' ?></span>
-                    <span>Best: <?= e(number_format($rowBest, 1)) ?>%</span>
+                    <div class="progress-card-meta">
+                        <span><?= $rowCount ?> <?= $rowCount === 1 ? 'attempt' : 'attempts' ?></span>
+                        <span>Best: <?= e(number_format($rowBest, 1)) ?>%</span>
+                    </div>
+                </a>
+
+                <div class="progress-card-actions">
+                    <?php
+                    $practiceUrl = $groupBy === 'note' && isset($row['note_id']) && (int) $row['note_id'] > 0
+                        ? url('quiz_generate.php?note_id=' . (int) $row['note_id'] . '&reuse=1')
+                        : url('quiz_generate.php?subject=' . rawurlencode($label));
+                    ?>
+                    <a href="<?= e($practiceUrl) ?>" class="btn btn-primary btn-sm">
+                        <?= $groupBy === 'note' ? 'Practice this note' : 'Practice this subject' ?>
+                    </a>
                 </div>
-            </a>
+            </div>
         <?php endforeach; ?>
     </section>
 

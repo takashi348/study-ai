@@ -67,16 +67,7 @@ require __DIR__ . '/includes/header.php';
                     <span class="note-meta">Updated <?= e($updatedAt) ?></span>
                     <div class="note-actions">
                         <a href="<?= e(url('note_view.php?id=' . $noteId)) ?>" class="btn btn-outline btn-sm">View</a>
-                        <form
-                            action="<?= e(url('quiz_generate.php')) ?>"
-                            method="post"
-                            class="inline-form"
-                            data-loading-text="Generating..."
-                        >
-                            <?= csrf_field() ?>
-                            <input type="hidden" name="note_id" value="<?= $noteId ?>">
-                            <button type="submit" class="btn btn-primary btn-sm">Generate Quiz</button>
-                        </form>
+                        <a href="<?= e(url('quiz_generate.php?note_id=' . $noteId)) ?>" class="btn btn-primary btn-sm">Generate Quiz</a>
                         <a href="<?= e(url('note_edit.php?id=' . $noteId)) ?>" class="btn btn-outline btn-sm">Edit</a>
                         <form
                             action="<?= e(url('note_delete.php')) ?>"

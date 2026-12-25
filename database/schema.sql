@@ -40,6 +40,8 @@ CREATE TABLE IF NOT EXISTS quizzes (
     note_id INT UNSIGNED DEFAULT NULL,
     title VARCHAR(200) NOT NULL,
     description TEXT DEFAULT NULL,
+    difficulty ENUM('easy', 'medium', 'hard') NOT NULL DEFAULT 'medium',
+    settings_json TEXT DEFAULT NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     KEY idx_quizzes_user_id (user_id),
     KEY idx_quizzes_note_id (note_id),
@@ -51,16 +53,22 @@ CREATE TABLE IF NOT EXISTS quizzes (
         ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 4. Quiz questions table (supports multiple-choice quizzes)
+-- 4. Quiz questions table (supports MCQ, true/false, identification, enumeration, essay)
 CREATE TABLE IF NOT EXISTS quiz_questions (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     quiz_id INT UNSIGNED NOT NULL,
+    question_type ENUM('multiple_choice', 'true_false', 'identification', 'enumeration', 'essay') NOT NULL DEFAULT 'multiple_choice',
     question_text TEXT NOT NULL,
-    option_a VARCHAR(255) NOT NULL,
-    option_b VARCHAR(255) NOT NULL,
-    option_c VARCHAR(255) NOT NULL,
-    option_d VARCHAR(255) NOT NULL,
-    correct_option ENUM('A', 'B', 'C', 'D') NOT NULL,
+    option_a VARCHAR(255) DEFAULT NULL,
+    option_b VARCHAR(255) DEFAULT NULL,
+    option_c VARCHAR(255) DEFAULT NULL,
+    option_d VARCHAR(255) DEFAULT NULL,
+    correct_option ENUM('A', 'B', 'C', 'D') DEFAULT NULL,
+    correct_answer TEXT DEFAULT NULL,
+    accepted_answers_json TEXT DEFAULT NULL,
+    model_answer TEXT DEFAULT NULL,
+    grading_rubric TEXT DEFAULT NULL,
+    max_points DECIMAL(6,2) NOT NULL DEFAULT 1.00,
     explanation TEXT DEFAULT NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     KEY idx_quiz_questions_quiz_id (quiz_id),
@@ -76,6 +84,8 @@ CREATE TABLE IF NOT EXISTS quiz_results (
     quiz_id INT UNSIGNED NOT NULL,
     score INT UNSIGNED NOT NULL,
     total_questions INT UNSIGNED NOT NULL,
+    earned_points DECIMAL(8,2) DEFAULT NULL,
+    max_points DECIMAL(8,2) DEFAULT NULL,
     percentage DECIMAL(5,2) NOT NULL,
     completed_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     KEY idx_quiz_results_user_id (user_id),
@@ -85,6 +95,27 @@ CREATE TABLE IF NOT EXISTS quiz_results (
         ON DELETE CASCADE,
     CONSTRAINT fk_quiz_results_quiz
         FOREIGN KEY (quiz_id) REFERENCES quizzes (id)
+        ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 5b. Per-question quiz result answers table
+CREATE TABLE IF NOT EXISTS quiz_result_answers (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    result_id INT UNSIGNED NOT NULL,
+    question_id INT UNSIGNED NOT NULL,
+    user_answer TEXT DEFAULT NULL,
+    points_earned DECIMAL(6,2) NOT NULL DEFAULT 0.00,
+    max_points DECIMAL(6,2) NOT NULL DEFAULT 1.00,
+    is_correct TINYINT(1) NOT NULL DEFAULT 0,
+    feedback TEXT DEFAULT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_qra_result_id (result_id),
+    KEY idx_qra_question_id (question_id),
+    CONSTRAINT fk_qra_result
+        FOREIGN KEY (result_id) REFERENCES quiz_results (id)
+        ON DELETE CASCADE,
+    CONSTRAINT fk_qra_question
+        FOREIGN KEY (question_id) REFERENCES quiz_questions (id)
         ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

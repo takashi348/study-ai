@@ -234,6 +234,11 @@ function call_gemini_text(array $parts, string $logLabel): string
         throw new RuntimeException('Could not connect to Gemini to scan your file. Please try again later.');
     }
 
+    if ($httpCode === 429 || str_contains($responseBody, 'RESOURCE_EXHAUSTED')) {
+        error_log(sprintf('Gemini quota/rate limit HTTP %d: %s', $httpCode, $responseBody));
+        throw new RuntimeException('Gemini API quota or rate limit exceeded. Please wait a moment and try again, or request fewer questions.');
+    }
+
     if ($httpCode < 200 || $httpCode >= 300) {
         error_log(sprintf('%s HTTP %d error: %s', $logLabel, $httpCode, $responseBody));
         throw new RuntimeException('Gemini could not scan this file right now. Please try again later.');
@@ -421,6 +426,11 @@ function call_gemini_json(string $prompt, ?array $responseSchema = null): string
     if ($responseBody === false) {
         error_log('Gemini cURL error: ' . $curlError);
         throw new RuntimeException('Could not connect to Gemini. Please try again later.');
+    }
+
+    if ($httpCode === 429 || str_contains($responseBody, 'RESOURCE_EXHAUSTED')) {
+        error_log(sprintf('Gemini quota/rate limit HTTP %d: %s', $httpCode, $responseBody));
+        throw new RuntimeException('Gemini API quota or rate limit exceeded. Please wait a moment and try again, or request fewer questions.');
     }
 
     if ($httpCode < 200 || $httpCode >= 300) {

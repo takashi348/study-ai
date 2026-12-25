@@ -163,7 +163,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
         let currentIndex = 0;
 
-        const countAnswered = () => steps.filter((step) => step.querySelector('.quiz-radio:checked')).length;
+        const countAnswered = () => steps.filter((step) => {
+            if (step.querySelector('.quiz-radio:checked')) return true;
+            const textInput = step.querySelector('[data-answer-input]');
+            return Boolean(textInput && textInput.value.trim() !== '');
+        }).length;
 
         const render = () => {
             const mode = quizForm.getAttribute('data-mode') === 'all' ? 'all' : 'single';
@@ -254,7 +258,58 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         });
 
+        quizForm.querySelectorAll('[data-answer-input]').forEach((input) => {
+            input.addEventListener('input', render);
+        });
+
         render();
+    }
+
+    // Custom quiz builder total counter & min/max enforcement
+    const builderForm = document.querySelector('[data-quiz-builder]');
+    if (builderForm) {
+        const countInputs = Array.from(builderForm.querySelectorAll('[data-builder-count]'));
+        const totalEl = builderForm.querySelector('[data-builder-total]');
+        const hintEl = builderForm.querySelector('[data-builder-hint]');
+        const submitBtn = builderForm.querySelector('[data-builder-submit]');
+        const maxTotal = parseInt(builderForm.getAttribute('data-max-total') || '50', 10);
+
+        const updateBuilderTotal = () => {
+            let total = 0;
+            countInputs.forEach((input) => {
+                const n = parseInt(input.value, 10);
+                total += Number.isFinite(n) && n > 0 ? n : 0;
+            });
+
+            if (totalEl) {
+                totalEl.innerHTML = '';
+                totalEl.appendChild(document.createTextNode('Total: '));
+                const strong = document.createElement('strong');
+                strong.textContent = String(total);
+                totalEl.appendChild(strong);
+                totalEl.appendChild(document.createTextNode(` / ${maxTotal}`));
+                totalEl.classList.toggle('is-invalid', total < 1 || total > maxTotal);
+            }
+
+            if (submitBtn) {
+                submitBtn.disabled = total < 1 || total > maxTotal;
+            }
+
+            if (hintEl) {
+                if (total < 1) {
+                    hintEl.textContent = 'Add at least 1 question to generate a quiz.';
+                } else if (total > maxTotal) {
+                    hintEl.textContent = `Maximum is ${maxTotal} questions per quiz (currently ${total}).`;
+                } else {
+                    hintEl.textContent = 'Generated in batches of up to 10 questions per type. Larger quizzes take a little longer.';
+                }
+            }
+        };
+
+        countInputs.forEach((input) => {
+            input.addEventListener('input', updateBuilderTotal);
+        });
+        updateBuilderTotal();
     }
 
     // Interactive 3D flashcard deck controller

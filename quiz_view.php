@@ -1,11 +1,13 @@
 <?php
 /**
- * Displays a generated quiz belonging to the currently logged-in user.
+ * Displays a generated quiz (answer key view) belonging to the currently logged-in user.
+ * Supports all 5 question types.
  */
 
 declare(strict_types=1);
 
 require_once __DIR__ . '/includes/auth.php';
+require_once __DIR__ . '/includes/quiz_ai.php';
 require_login();
 
 $user   = current_user();
@@ -19,9 +21,8 @@ if (!$quizId || $quizId < 1) {
 
 $pdo  = get_db();
 $stmt = $pdo->prepare(
-    'SELECT q.id, q.note_id, q.title, q.description, q.created_at, n.title AS note_title
+    'SELECT q.id, q.note_id, q.title, q.description, q.difficulty, q.created_at
      FROM quizzes q
-     LEFT JOIN notes n ON n.id = q.note_id AND n.user_id = q.user_id
      WHERE q.id = :id AND q.user_id = :user_id
      LIMIT 1'
 );
@@ -37,7 +38,10 @@ if (!$quiz) {
 }
 
 $questionsStmt = $pdo->prepare(
-    'SELECT id, question_text, option_a, option_b, option_c, option_d, correct_option, explanation
+    'SELECT id, question_type, question_text,
+            option_a, option_b, option_c, option_d,
+            correct_option, correct_answer, accepted_answers_json,
+            model_answer, grading_rubric, max_points, explanation
      FROM quiz_questions
      WHERE quiz_id = :quiz_id
      ORDER BY id ASC'
@@ -69,16 +73,7 @@ require __DIR__ . '/includes/header.php';
     <div class="note-actions">
         <a href="<?= e(url('quiz_take.php?id=' . (int) $quiz['id'])) ?>" class="btn btn-primary">Take Quiz</a>
         <?php if ($noteId !== null): ?>
-            <form
-                action="<?= e(url('quiz_generate.php')) ?>"
-                method="post"
-                class="inline-form"
-                data-loading-text="Generating..."
-            >
-                <?= csrf_field() ?>
-                <input type="hidden" name="note_id" value="<?= $noteId ?>">
-                <button type="submit" class="btn btn-outline">Regenerate New Quiz</button>
-            </form>
+            <a href="<?= e(url('quiz_generate.php?note_id=' . $noteId . '&reuse=1')) ?>" class="btn btn-outline">New Custom Quiz</a>
         <?php endif; ?>
     </div>
 </div>
@@ -91,33 +86,61 @@ require __DIR__ . '/includes/header.php';
 <?php else: ?>
     <section class="quiz-list" aria-label="Quiz questions">
         <?php foreach ($questions as $index => $question): ?>
-            <?php
-            $options = [
-                'A' => (string) $question['option_a'],
-                'B' => (string) $question['option_b'],
-                'C' => (string) $question['option_c'],
-                'D' => (string) $question['option_d'],
-            ];
-            $correct = (string) $question['correct_option'];
-            ?>
+            <?php $qType = (string) ($question['question_type'] ?: 'multiple_choice'); ?>
             <article class="card quiz-question-card">
                 <div class="quiz-question-header">
-                    <span class="badge">Question <?= $index + 1 ?> of <?= count($questions) ?></span>
+                    <div class="question-badges">
+                        <span class="badge badge-inline">Question <?= $index + 1 ?> of <?= count($questions) ?></span>
+                        <span class="badge badge-inline badge-info"><?= e(quiz_type_label($qType)) ?></span>
+                    </div>
                     <h2><?= e((string) $question['question_text']) ?></h2>
                 </div>
 
-                <ul class="quiz-options">
-                    <?php foreach ($options as $letter => $text): ?>
-                        <?php $isCorrect = ($letter === $correct); ?>
-                        <li class="quiz-option<?= $isCorrect ? ' quiz-option-correct' : '' ?>">
-                            <span class="quiz-option-letter"><?= e($letter) ?></span>
-                            <span class="quiz-option-text"><?= e($text) ?></span>
-                            <?php if ($isCorrect): ?>
-                                <span class="quiz-correct-tag">Correct</span>
-                            <?php endif; ?>
-                        </li>
-                    <?php endforeach; ?>
-                </ul>
+                <?php if ($qType === 'multiple_choice'): ?>
+                    <?php
+                    $options = [
+                        'A' => (string) $question['option_a'],
+                        'B' => (string) $question['option_b'],
+                        'C' => (string) $question['option_c'],
+                        'D' => (string) $question['option_d'],
+                    ];
+                    $correct = (string) $question['correct_option'];
+                    ?>
+                    <ul class="quiz-options">
+                        <?php foreach ($options as $letter => $text): ?>
+                            <?php $isCorrect = ($letter === $correct); ?>
+                            <li class="quiz-option<?= $isCorrect ? ' quiz-option-correct' : '' ?>">
+                                <span class="quiz-option-letter"><?= e($letter) ?></span>
+                                <span class="quiz-option-text"><?= e($text) ?></span>
+                                <?php if ($isCorrect): ?>
+                                    <span class="quiz-correct-tag">Correct</span>
+                                <?php endif; ?>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                <?php elseif ($qType === 'true_false'): ?>
+                    <p class="review-line"><strong>Correct answer:</strong> <?= e((string) $question['correct_answer']) ?></p>
+                <?php elseif ($qType === 'identification'): ?>
+                    <?php
+                    $alts = json_decode((string) ($question['accepted_answers_json'] ?? '[]'), true);
+                    $alts = is_array($alts) ? array_filter($alts, 'is_string') : [];
+                    ?>
+                    <p class="review-line"><strong>Correct answer:</strong> <?= e((string) $question['correct_answer']) ?></p>
+                    <?php if ($alts): ?>
+                        <p class="review-line note-meta"><strong>Accepted alternatives:</strong> <?= e(implode(', ', $alts)) ?></p>
+                    <?php endif; ?>
+                <?php elseif ($qType === 'enumeration'): ?>
+                    <?php
+                    $items = json_decode((string) ($question['accepted_answers_json'] ?? '[]'), true);
+                    $items = is_array($items) ? array_filter($items, 'is_string') : [];
+                    ?>
+                    <p class="review-line"><strong>Items:</strong> <?= e(implode(', ', $items)) ?></p>
+                <?php elseif ($qType === 'essay'): ?>
+                    <p class="review-line"><strong>Model answer:</strong><br><?= nl2br(e((string) $question['model_answer'])) ?></p>
+                    <?php if (!empty($question['grading_rubric'])): ?>
+                        <p class="review-line note-meta"><strong>Rubric:</strong> <?= nl2br(e((string) $question['grading_rubric'])) ?></p>
+                    <?php endif; ?>
+                <?php endif; ?>
 
                 <?php if ($question['explanation'] !== null && $question['explanation'] !== ''): ?>
                     <p class="quiz-explanation">
