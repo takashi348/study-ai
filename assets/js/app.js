@@ -3,6 +3,31 @@
  */
 
 document.addEventListener('DOMContentLoaded', () => {
+    // Theme toggle (dark / light), persisted in localStorage
+    const themeToggle = document.querySelector('[data-theme-toggle]');
+    if (themeToggle) {
+        const updateThemeLabel = (theme) => {
+            const label = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+            themeToggle.setAttribute('aria-label', label);
+            themeToggle.setAttribute('title', label);
+        };
+
+        const currentTheme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+        updateThemeLabel(currentTheme);
+
+        themeToggle.addEventListener('click', () => {
+            const active = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+            const next = active === 'dark' ? 'light' : 'dark';
+            document.documentElement.setAttribute('data-theme', next);
+            try {
+                localStorage.setItem('studymate-theme', next);
+            } catch (e) {
+                // Ignore storage quota/privacy errors.
+            }
+            updateThemeLabel(next);
+        });
+    }
+
     // Mobile navigation drawer toggle
     const navToggle = document.getElementById('navToggle');
     const navMenu = document.getElementById('navMenu');

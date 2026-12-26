@@ -7,7 +7,7 @@
  * - Never caches POST requests or API/mutation endpoints.
  */
 
-const CACHE_VERSION = 'studymate-v1';
+const CACHE_VERSION = 'studymate-v2';
 const BASE_PATH = '/study-ai';
 const OFFLINE_URL = `${BASE_PATH}/offline.html`;
 

@@ -4,12 +4,15 @@
    ========================================================== */
 
 :root {
+    color-scheme: light;
+
     /* Brand & Surfaces */
     --color-bg: #f5f7fb;
     --color-bg-accent: #eef2ff;
     --color-surface: #ffffff;
     --color-surface-muted: #f8fafc;
     --color-surface-glass: rgba(255, 255, 255, 0.88);
+    --color-hover-subtle: rgba(15, 23, 42, 0.06);
     --color-white: #ffffff;
 
     /* Typography Colors */
@@ -22,11 +25,11 @@
     --color-border-strong: #cbd5e1;
     --color-border-primary: #c7d2fe;
 
-    /* Primary & Accent */
+    /* Primary Brand Color */
     --color-primary: #4f46e5;
     --color-primary-hover: #4338ca;
     --color-primary-soft: #eef2ff;
-    --color-accent: #7c3aed;
+    --color-accent: #6366f1;
 
     /* Semantic Colors */
     --color-success: #16a34a;
@@ -79,13 +82,65 @@
     --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
     --shadow-md: 0 10px 25px -5px rgba(15, 23, 42, 0.07), 0 4px 10px -6px rgba(15, 23, 42, 0.05);
     --shadow-lg: 0 18px 36px -12px rgba(79, 70, 229, 0.16), 0 6px 16px -8px rgba(15, 23, 42, 0.08);
-    --focus-ring: 0 0 0 3px rgba(79, 70, 229, 0.22);
+    --focus-ring: 0 0 0 3px rgba(79, 70, 229, 0.24);
 
     /* Layout & Motion */
     --max-width: 1120px;
     --header-height: 64px;
     --touch-target: 44px;
     --transition: 0.16s ease;
+}
+
+[data-theme="dark"] {
+    color-scheme: dark;
+
+    /* Brand & Surfaces */
+    --color-bg: #0f172a;
+    --color-bg-accent: rgba(99, 102, 241, 0.14);
+    --color-surface: #1e293b;
+    --color-surface-muted: #162032;
+    --color-surface-glass: rgba(15, 23, 42, 0.88);
+    --color-hover-subtle: rgba(248, 250, 252, 0.08);
+    --color-white: #ffffff;
+
+    /* Typography Colors */
+    --color-text: #f1f5f9;
+    --color-text-secondary: #cbd5e1;
+    --color-text-muted: #94a3b8;
+
+    /* Borders */
+    --color-border: #334155;
+    --color-border-strong: #475569;
+    --color-border-primary: #4f46e5;
+
+    /* Primary Brand Color */
+    --color-primary: #818cf8;
+    --color-primary-hover: #6366f1;
+    --color-primary-soft: rgba(99, 102, 241, 0.18);
+    --color-accent: #6366f1;
+
+    /* Semantic Colors (high contrast on dark surfaces) */
+    --color-success: #22c55e;
+    --color-success-bg: rgba(22, 163, 74, 0.18);
+    --color-success-border: #166534;
+    --color-success-text: #86efac;
+
+    --color-danger: #ef4444;
+    --color-danger-hover: #dc2626;
+    --color-error-bg: rgba(239, 68, 68, 0.18);
+    --color-error-border: #991b1b;
+    --color-error-text: #fca5a5;
+
+    --color-info-bg: rgba(59, 130, 246, 0.18);
+    --color-info-border: #1d4ed8;
+    --color-info-text: #93c5fd;
+
+    /* Elevation & Focus */
+    --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.3);
+    --shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.35);
+    --shadow-md: 0 10px 25px -5px rgba(0, 0, 0, 0.45);
+    --shadow-lg: 0 18px 36px -12px rgba(0, 0, 0, 0.6);
+    --focus-ring: 0 0 0 3px rgba(129, 140, 248, 0.36);
 }
 
 /* ---------------- Base Reset & Typography ---------------- */
@@ -213,6 +268,54 @@ code {
     font-size: var(--text-base);
     font-weight: 800;
     box-shadow: var(--shadow-sm);
+}
+
+.nav-controls {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.theme-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--touch-target);
+    height: var(--touch-target);
+    padding: 0;
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    color: var(--color-text-secondary);
+    cursor: pointer;
+    transition: border-color var(--transition), background-color var(--transition), color var(--transition);
+}
+
+.theme-toggle:hover {
+    background-color: var(--color-primary-soft);
+    border-color: var(--color-primary);
+    color: var(--color-primary);
+}
+
+.theme-toggle:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+}
+
+.theme-icon-sun {
+    display: none;
+}
+
+.theme-icon-moon {
+    display: block;
+}
+
+[data-theme="dark"] .theme-icon-sun {
+    display: block;
+}
+
+[data-theme="dark"] .theme-icon-moon {
+    display: none;
 }
 
 .nav-toggle {
@@ -470,7 +573,7 @@ code {
 
 .alert-close:hover {
     opacity: 1;
-    background-color: rgba(15, 23, 42, 0.06);
+    background-color: var(--color-hover-subtle);
 }
 
 .badge {
@@ -1705,10 +1808,33 @@ code {
 
 /* ---------------- Tablet & Desktop Breakpoints ---------------- */
 
+[data-theme="dark"] .btn-primary {
+    color: var(--color-bg);
+}
+
+[data-theme="dark"] .btn-primary:hover:not(:disabled) {
+    color: var(--color-white);
+}
+
+[data-theme="dark"] .mode-btn.is-active,
+[data-theme="dark"] .quiz-option-choice.is-selected .quiz-option-letter,
+[data-theme="dark"] .quiz-option-choice:has(.quiz-radio:checked) .quiz-option-letter {
+    color: var(--color-bg);
+}
+
 @media (min-width: 640px) {
     .container {
         padding-left: var(--space-6);
         padding-right: var(--space-6);
+    }
+
+    .nav-controls {
+        order: 3;
+    }
+
+    .nav-menu {
+        order: 2;
+        margin-left: auto;
     }
 
     .nav-toggle {
