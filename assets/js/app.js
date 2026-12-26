@@ -583,12 +583,15 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    // "Chat with this note" controller
+    // "Chat with this note" floating widget controller
     const chatWidget = document.querySelector('[data-chat-widget]');
     if (chatWidget) {
         const chatUrl = chatWidget.getAttribute('data-chat-url') || '';
         const noteId = chatWidget.getAttribute('data-note-id') || '';
         const csrfToken = chatWidget.getAttribute('data-csrf-token') || '';
+        const panelEl = chatWidget.querySelector('[data-chat-panel]');
+        const fabBtn = chatWidget.querySelector('[data-chat-fab]');
+        const closeBtn = chatWidget.querySelector('[data-chat-close]');
         const messagesEl = chatWidget.querySelector('[data-chat-messages]');
         const emptyEl = chatWidget.querySelector('[data-chat-empty]');
         const statusEl = chatWidget.querySelector('[data-chat-status]');
@@ -596,6 +599,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const inputEl = chatWidget.querySelector('[data-chat-input]');
         const sendBtn = chatWidget.querySelector('[data-chat-send]');
         const clearBtn = chatWidget.querySelector('[data-chat-clear]');
+        const openStateKey = `studymate-chat-open-${noteId}`;
 
         const scrollToBottom = () => {
             if (messagesEl) {
@@ -603,10 +607,56 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         };
 
+        const setPanelOpen = (isOpen, focusInput = false) => {
+            if (!panelEl || !fabBtn) return;
+            panelEl.hidden = !isOpen;
+            chatWidget.classList.toggle('is-open', isOpen);
+            fabBtn.setAttribute('aria-expanded', String(isOpen));
+            fabBtn.setAttribute('aria-label', isOpen ? 'Close chat with this note' : 'Open chat with this note');
+            try {
+                sessionStorage.setItem(openStateKey, isOpen ? '1' : '0');
+            } catch (e) {
+                // Ignore storage errors.
+            }
+            if (isOpen) {
+                scrollToBottom();
+                if (focusInput && inputEl) {
+                    inputEl.focus();
+                }
+            }
+        };
+
+        // Restore open/closed state while staying on this note page
+        try {
+            if (sessionStorage.getItem(openStateKey) === '1') {
+                setPanelOpen(true, false);
+            }
+        } catch (e) {
+            // Ignore storage errors.
+        }
+
+        if (fabBtn) {
+            fabBtn.addEventListener('click', () => {
+                const currentlyOpen = chatWidget.classList.contains('is-open');
+                setPanelOpen(!currentlyOpen, !currentlyOpen);
+            });
+        }
+
+        if (closeBtn) {
+            closeBtn.addEventListener('click', () => setPanelOpen(false, false));
+        }
+
+        const clearChatStatus = () => {
+            if (!statusEl) return;
+            statusEl.hidden = true;
+            statusEl.className = 'upload-status chat-status';
+            statusEl.textContent = '';
+        };
+
         const setChatStatus = (type, message) => {
             if (!statusEl) return;
             statusEl.hidden = false;
-            statusEl.className = `upload-status is-${type}`;
+            statusEl.className = `upload-status chat-status is-${type}`;
             statusEl.textContent = '';
             if (type === 'loading') {
                 const spinner = document.createElement('span');
@@ -621,6 +671,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const appendBubble = (role, text, timeLabel) => {
             if (!messagesEl) return;
+            const cleanText = String(text || '').trim();
+            if (!cleanText) return;
+
             if (emptyEl) emptyEl.hidden = true;
             if (clearBtn) clearBtn.hidden = false;
 
@@ -633,7 +686,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             const body = document.createElement('div');
             body.className = 'chat-bubble-text';
-            const lines = String(text).split(/\r?\n/);
+            const lines = cleanText.split(/\r?\n/);
             lines.forEach((line, idx) => {
                 body.appendChild(document.createTextNode(line));
                 if (idx < lines.length - 1) {
@@ -677,6 +730,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 formData.append('action', 'ask');
                 formData.append('message', question);
 
+                let errorMessage = '';
+
                 try {
                     const res = await fetch(chatUrl, {
                         method: 'POST',
@@ -686,26 +741,27 @@ document.addEventListener('DOMContentLoaded', () => {
                     const data = await res.json().catch(() => null);
 
                     if (!res.ok || !data || !data.ok) {
-                        const errText = (data && data.error)
+                        errorMessage = (data && data.error)
                             ? data.error
                             : 'Could not answer your question. Please try again.';
-                        setChatStatus('error', errText);
                         return;
                     }
 
-                    if (statusEl) statusEl.hidden = true;
                     appendBubble('user', data.user_message || question, data.timestamp);
                     appendBubble('assistant', data.assistant_message || '', data.timestamp);
                     inputEl.value = '';
                 } catch (err) {
-                    if (err && err.name === 'AbortError') {
-                        setChatStatus('error', 'The request timed out. Please try asking again.');
-                    } else {
-                        setChatStatus('error', 'Network error while contacting Gemini. Please try again.');
-                    }
+                    errorMessage = (err && err.name === 'AbortError')
+                        ? 'The request timed out. Please try asking again.'
+                        : 'Network error while contacting Gemini. Please try again.';
                 } finally {
                     window.clearTimeout(timeoutId);
                     inFlight = false;
+                    if (errorMessage) {
+                        setChatStatus('error', errorMessage);
+                    } else {
+                        clearChatStatus();
+                    }
                     inputEl.disabled = false;
                     sendBtn.disabled = false;
                     sendBtn.textContent = 'Send';
@@ -718,6 +774,7 @@ document.addEventListener('DOMContentLoaded', () => {
             clearBtn.addEventListener('click', async () => {
                 if (!window.confirm('Clear all chat messages for this note?')) return;
                 clearBtn.disabled = true;
+                let errorMessage = '';
 
                 const formData = new FormData();
                 formData.append('csrf_token', csrfToken);
@@ -728,7 +785,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     const res = await fetch(chatUrl, { method: 'POST', body: formData });
                     const data = await res.json().catch(() => null);
                     if (!res.ok || !data || !data.ok) {
-                        setChatStatus('error', (data && data.error) ? data.error : 'Could not clear chat history.');
+                        errorMessage = (data && data.error) ? data.error : 'Could not clear chat history.';
                         return;
                     }
 
@@ -737,10 +794,14 @@ document.addEventListener('DOMContentLoaded', () => {
                     }
                     if (emptyEl) emptyEl.hidden = false;
                     clearBtn.hidden = true;
-                    if (statusEl) statusEl.hidden = true;
                 } catch (err) {
-                    setChatStatus('error', 'Network error while clearing chat history.');
+                    errorMessage = 'Network error while clearing chat history.';
                 } finally {
+                    if (errorMessage) {
+                        setChatStatus('error', errorMessage);
+                    } else {
+                        clearChatStatus();
+                    }
                     clearBtn.disabled = false;
                 }
             });

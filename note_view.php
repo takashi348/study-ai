@@ -150,64 +150,97 @@ require __DIR__ . '/includes/header.php';
     </div>
 </section>
 
-<section
-    class="card note-chat-card"
-    aria-label="Chat with this note"
+<div
+    class="chat-widget"
     data-chat-widget
     data-chat-url="<?= e(url('note_chat.php')) ?>"
     data-note-id="<?= (int) $note['id'] ?>"
     data-csrf-token="<?= e(csrf_token()) ?>"
 >
-    <div class="chat-header">
-        <div>
-            <h2>Chat with this note</h2>
-            <p class="note-meta">Ask questions — answers come only from this note.</p>
-        </div>
-        <button
-            type="button"
-            class="btn btn-outline btn-sm"
-            data-chat-clear
-            <?= $chatMessages ? '' : 'hidden' ?>
-        >Clear chat</button>
-    </div>
-
-    <div class="chat-messages" data-chat-messages role="log" aria-live="polite">
-        <p class="chat-empty note-meta" data-chat-empty <?= $chatMessages ? 'hidden' : '' ?>>
-            Ask anything about this note to get started.
-        </p>
-
-        <?php foreach ($chatMessages as $msg): ?>
-            <?php
-            $isUserMsg = ((string) $msg['role'] === 'user');
-            $msgTime   = date('g:i A', strtotime((string) $msg['created_at']));
-            ?>
-            <div class="chat-bubble-row <?= $isUserMsg ? 'is-user' : 'is-assistant' ?>">
-                <div class="chat-bubble <?= $isUserMsg ? 'chat-bubble-user' : 'chat-bubble-assistant' ?>">
-                    <div class="chat-bubble-text"><?= nl2br(e((string) $msg['message'])) ?></div>
-                    <span class="chat-bubble-meta"><?= e($isUserMsg ? 'You' : APP_NAME) ?> &middot; <?= e($msgTime) ?></span>
-                </div>
+    <section
+        class="card chat-panel"
+        id="noteChatPanel"
+        aria-label="Chat with this note"
+        data-chat-panel
+        hidden
+    >
+        <div class="chat-header">
+            <div>
+                <h2>Chat with this note</h2>
+                <p class="note-meta">Answers come only from this note.</p>
             </div>
-        <?php endforeach; ?>
-    </div>
+            <div class="chat-header-actions">
+                <button
+                    type="button"
+                    class="btn btn-outline btn-sm"
+                    data-chat-clear
+                    <?= $chatMessages ? '' : 'hidden' ?>
+                >Clear</button>
+                <button
+                    type="button"
+                    class="alert-close"
+                    data-chat-close
+                    aria-label="Close chat"
+                >&times;</button>
+            </div>
+        </div>
 
-    <div class="upload-status" data-chat-status role="status" hidden></div>
+        <div class="chat-messages" data-chat-messages role="log" aria-live="polite">
+            <p class="chat-empty note-meta" data-chat-empty <?= $chatMessages ? 'hidden' : '' ?>>
+                Ask anything about this note to get started.
+            </p>
 
-    <form class="chat-form" data-chat-form>
-        <label for="chatQuestion" class="sr-only">Ask a question about this note</label>
-        <input
-            type="text"
-            id="chatQuestion"
-            name="message"
-            class="form-input chat-input"
-            maxlength="1000"
-            placeholder="Ask a question about this note..."
-            autocomplete="off"
-            data-chat-input
-            required
-        >
-        <button type="submit" class="btn btn-primary" data-chat-send>Send</button>
-    </form>
-</section>
+            <?php foreach ($chatMessages as $msg): ?>
+                <?php
+                $isUserMsg = ((string) $msg['role'] === 'user');
+                $msgTime   = date('g:i A', strtotime((string) $msg['created_at']));
+                ?>
+                <div class="chat-bubble-row <?= $isUserMsg ? 'is-user' : 'is-assistant' ?>">
+                    <div class="chat-bubble <?= $isUserMsg ? 'chat-bubble-user' : 'chat-bubble-assistant' ?>">
+                        <div class="chat-bubble-text"><?= nl2br(e((string) $msg['message'])) ?></div>
+                        <span class="chat-bubble-meta"><?= e($isUserMsg ? 'You' : APP_NAME) ?> &middot; <?= e($msgTime) ?></span>
+                    </div>
+                </div>
+            <?php endforeach; ?>
+        </div>
+
+        <div class="upload-status chat-status" data-chat-status role="status" hidden></div>
+
+        <form class="chat-form" data-chat-form>
+            <label for="chatQuestion" class="sr-only">Ask a question about this note</label>
+            <input
+                type="text"
+                id="chatQuestion"
+                name="message"
+                class="form-input chat-input"
+                maxlength="1000"
+                placeholder="Ask a question..."
+                autocomplete="off"
+                data-chat-input
+                required
+            >
+            <button type="submit" class="btn btn-primary" data-chat-send>Send</button>
+        </form>
+    </section>
+
+    <button
+        type="button"
+        class="chat-fab"
+        aria-expanded="false"
+        aria-controls="noteChatPanel"
+        aria-label="Open chat with this note"
+        title="Chat with this note"
+        data-chat-fab
+    >
+        <svg class="chat-fab-icon chat-fab-icon-chat" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+        </svg>
+        <svg class="chat-fab-icon chat-fab-icon-close" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"/>
+            <line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+    </button>
+</div>
 
 <?php if ($noteQuizzes): ?>
     <section class="note-quizzes-section" aria-label="Generated quizzes for this note">
