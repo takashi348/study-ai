@@ -19,6 +19,100 @@ if (!defined('GEMINI_MAX_NOTE_CHARS')) {
 }
 
 /**
+ * Logs every Gemini HTTP call (status code, cURL error, and response body)
+ * to a private log file (logs/gemini_debug.log). Never logs the API key.
+ */
+function log_gemini_response(string $label, int $httpCode, string $curlError, string $responseBody): void
+{
+    $logDir = __DIR__ . '/../logs';
+    if (!is_dir($logDir)) {
+        @mkdir($logDir, 0750, true);
+    }
+
+    $logFile = $logDir . '/gemini_debug.log';
+    $entry = sprintf(
+        "[%s] %s | HTTP %d%s\n%s\n---\n",
+        date('Y-m-d H:i:s'),
+        $label,
+        $httpCode,
+        $curlError !== '' ? ' | cURL error: ' . $curlError : '',
+        $responseBody !== '' ? $responseBody : '(empty body)'
+    );
+
+    @file_put_contents($logFile, $entry, FILE_APPEND | LOCK_EX);
+}
+
+/**
+ * Builds a strictly alternating user/model conversation array for Gemini.
+ * - Drops empty messages and error messages.
+ * - Ensures the first turn is always 'user'.
+ * - Merges/skips consecutive same-role turns so roles strictly alternate.
+ * - Limits context to the last $maxHistoryTurns messages before the new question.
+ *
+ * @param array<int, array{role: string, message: string}> $history
+ * @return array<int, array{role: string, parts: array<int, array{text: string}>}>
+ */
+function build_gemini_chat_contents(array $history, string $question, int $maxHistoryTurns = 6): array
+{
+    $cleaned = [];
+
+    foreach ($history as $msg) {
+        $rawRole = (string) ($msg['role'] ?? '');
+        $text    = trim((string) ($msg['message'] ?? ''));
+
+        if ($text === '') {
+            continue;
+        }
+
+        // Skip stored error placeholders if any ever slipped in.
+        if (str_starts_with($text, 'Error:') || str_starts_with($text, '[Error]')) {
+            continue;
+        }
+
+        $role = ($rawRole === 'assistant' || $rawRole === 'model') ? 'model' : 'user';
+        $cleaned[] = ['role' => $role, 'text' => $text];
+    }
+
+    // Keep only the last few messages for context.
+    if (count($cleaned) > $maxHistoryTurns) {
+        $cleaned = array_slice($cleaned, -$maxHistoryTurns);
+    }
+
+    // Gemini requires the conversation to start with a 'user' message.
+    while ($cleaned && $cleaned[0]['role'] !== 'user') {
+        array_shift($cleaned);
+    }
+
+    // Ensure roles strictly alternate user -> model -> user -> model.
+    $contents = [];
+    foreach ($cleaned as $item) {
+        $lastIdx = count($contents) - 1;
+        if ($lastIdx >= 0 && $contents[$lastIdx]['role'] === $item['role']) {
+            // Merge consecutive same-role messages rather than sending invalid turn order.
+            $contents[$lastIdx]['parts'][0]['text'] .= "\n\n" . $item['text'];
+        } else {
+            $contents[] = [
+                'role'  => $item['role'],
+                'parts' => [['text' => $item['text']]],
+            ];
+        }
+    }
+
+    // Ensure the new user question doesn't create two trailing 'user' turns.
+    $lastIdx = count($contents) - 1;
+    if ($lastIdx >= 0 && $contents[$lastIdx]['role'] === 'user') {
+        array_pop($contents);
+    }
+
+    $contents[] = [
+        'role'  => 'user',
+        'parts' => [['text' => trim($question)]],
+    ];
+
+    return $contents;
+}
+
+/**
  * Caps note text length sent to Gemini to keep prompts within safe limits.
  */
 function cap_note_text_for_gemini(string $content): string
@@ -179,6 +273,144 @@ PROMPT;
 }
 
 /**
+ * Answers a user question grounded strictly in a note's content,
+ * using the last few chat messages for conversational context.
+ *
+ * @param array<int, array{role: string, message: string}> $history Recent messages in chronological order
+ * @throws RuntimeException when the API key is missing, cURL is unavailable, or API fails.
+ */
+function chat_with_note_gemini(
+    string $title,
+    ?string $subject,
+    string $content,
+    array $history,
+    string $question
+): string {
+    if (!defined('GEMINI_API_KEY') || trim((string) GEMINI_API_KEY) === '') {
+        throw new RuntimeException('Gemini API key is not configured. Please set GEMINI_API_KEY in config/config.php.');
+    }
+
+    if (!function_exists('curl_init')) {
+        throw new RuntimeException('The PHP cURL extension is required to call the Gemini API.');
+    }
+
+    $cappedText     = cap_note_text_for_gemini($content);
+    $subjectContext = ($subject !== null && trim($subject) !== '')
+        ? "Subject: {$subject}\n"
+        : '';
+
+    $systemText = <<<PROMPT
+You are a helpful study assistant answering questions about a single study note.
+
+Strict instructions:
+- Answer ONLY using information directly stated in the Note Content below.
+- Do NOT use outside knowledge, invent facts, or guess beyond the note.
+- If the answer is not in the note, say clearly: "I couldn't find that in this note."
+- Write clear, concise plain text only (do NOT use markdown symbols like **, ##, or ``` code fences).
+
+Note Title: {$title}
+{$subjectContext}Note Content:
+{$cappedText}
+PROMPT;
+
+    $contents = build_gemini_chat_contents($history, $question, 6);
+
+    $text = call_gemini_chat($contents, $systemText, 'Gemini note chat');
+    if (trim($text) === '') {
+        throw new RuntimeException('Gemini returned an empty reply. Please try again.');
+    }
+
+    return trim($text);
+}
+
+/**
+ * Sends a multi-turn chat request with systemInstruction to Gemini.
+ *
+ * @param array<int, array{role: string, parts: array<int, array{text: string}>}> $contents
+ * @throws RuntimeException on timeout, quota, network, or API error.
+ */
+function call_gemini_chat(array $contents, string $systemInstruction, string $logLabel): string
+{
+    $endpoint = sprintf(
+        'https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent',
+        rawurlencode((string) GEMINI_MODEL)
+    );
+
+    $payload = [
+        'systemInstruction' => [
+            'parts' => [
+                ['text' => $systemInstruction],
+            ],
+        ],
+        'contents' => $contents,
+        'generationConfig' => [
+            'temperature' => 0.2,
+        ],
+    ];
+
+    $encodedBody = json_encode($payload, JSON_UNESCAPED_UNICODE);
+    if ($encodedBody === false) {
+        throw new RuntimeException('Failed to encode the chat request.');
+    }
+
+    $ch = curl_init($endpoint);
+    if ($ch === false) {
+        throw new RuntimeException('Unable to initialize HTTP client.');
+    }
+
+    curl_setopt_array($ch, [
+        CURLOPT_POST           => true,
+        CURLOPT_POSTFIELDS     => $encodedBody,
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_CONNECTTIMEOUT => 10,
+        CURLOPT_TIMEOUT        => 30,
+        CURLOPT_HTTPHEADER     => [
+            'Content-Type: application/json',
+            'x-goog-api-key: ' . (string) GEMINI_API_KEY,
+        ],
+    ]);
+
+    $responseBody = curl_exec($ch);
+    $curlErrno    = curl_errno($ch);
+    $curlError    = curl_error($ch);
+    $httpCode     = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+
+    log_gemini_response($logLabel, $httpCode, $curlError, is_string($responseBody) ? $responseBody : '');
+
+    if ($responseBody === false) {
+        error_log("{$logLabel} cURL error ({$curlErrno}): {$curlError}");
+        if ($curlErrno === CURLE_OPERATION_TIMEDOUT) {
+            throw new RuntimeException('Gemini took too long to respond. Please try asking again.');
+        }
+        throw new RuntimeException('Could not connect to Gemini right now. Please try again.');
+    }
+
+    if ($httpCode === 429 || str_contains($responseBody, 'RESOURCE_EXHAUSTED')) {
+        error_log(sprintf('Gemini quota/rate limit HTTP %d: %s', $httpCode, $responseBody));
+        throw new RuntimeException('Gemini API quota or rate limit exceeded. Please wait a moment and try again.');
+    }
+
+    if ($httpCode < 200 || $httpCode >= 300) {
+        error_log(sprintf('%s HTTP %d error: %s', $logLabel, $httpCode, $responseBody));
+        throw new RuntimeException('Gemini could not answer right now. Please try again later.');
+    }
+
+    $apiData = json_decode($responseBody, true);
+    if (!is_array($apiData)) {
+        error_log("{$logLabel} JSON decode failed.");
+        throw new RuntimeException('Received an unexpected response from Gemini.');
+    }
+
+    $text = $apiData['candidates'][0]['content']['parts'][0]['text'] ?? null;
+    if (!is_string($text)) {
+        return '';
+    }
+
+    return trim($text);
+}
+
+/**
  * Sends a plain-text generation request to Gemini and returns the response text.
  *
  * @param array<int, array<string, mixed>> $parts
@@ -225,12 +457,18 @@ function call_gemini_text(array $parts, string $logLabel): string
     ]);
 
     $responseBody = curl_exec($ch);
+    $curlErrno    = curl_errno($ch);
     $curlError    = curl_error($ch);
     $httpCode     = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
     curl_close($ch);
 
+    log_gemini_response($logLabel, $httpCode, $curlError, is_string($responseBody) ? $responseBody : '');
+
     if ($responseBody === false) {
-        error_log("{$logLabel} cURL error: " . $curlError);
+        error_log("{$logLabel} cURL error ({$curlErrno}): " . $curlError);
+        if ($curlErrno === CURLE_OPERATION_TIMEDOUT) {
+            throw new RuntimeException('Gemini took too long to respond. Please try again.');
+        }
         throw new RuntimeException('Could not connect to Gemini to scan your file. Please try again later.');
     }
 
@@ -419,12 +657,18 @@ function call_gemini_json(string $prompt, ?array $responseSchema = null): string
     ]);
 
     $responseBody = curl_exec($ch);
+    $curlErrno    = curl_errno($ch);
     $curlError    = curl_error($ch);
     $httpCode     = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
     curl_close($ch);
 
+    log_gemini_response('Gemini JSON', $httpCode, $curlError, is_string($responseBody) ? $responseBody : '');
+
     if ($responseBody === false) {
-        error_log('Gemini cURL error: ' . $curlError);
+        error_log("Gemini cURL error ({$curlErrno}): " . $curlError);
+        if ($curlErrno === CURLE_OPERATION_TIMEDOUT) {
+            throw new RuntimeException('Gemini took too long to respond. Please try again.');
+        }
         throw new RuntimeException('Could not connect to Gemini. Please try again later.');
     }
 

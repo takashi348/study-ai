@@ -583,6 +583,172 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
+    // "Chat with this note" controller
+    const chatWidget = document.querySelector('[data-chat-widget]');
+    if (chatWidget) {
+        const chatUrl = chatWidget.getAttribute('data-chat-url') || '';
+        const noteId = chatWidget.getAttribute('data-note-id') || '';
+        const csrfToken = chatWidget.getAttribute('data-csrf-token') || '';
+        const messagesEl = chatWidget.querySelector('[data-chat-messages]');
+        const emptyEl = chatWidget.querySelector('[data-chat-empty]');
+        const statusEl = chatWidget.querySelector('[data-chat-status]');
+        const formEl = chatWidget.querySelector('[data-chat-form]');
+        const inputEl = chatWidget.querySelector('[data-chat-input]');
+        const sendBtn = chatWidget.querySelector('[data-chat-send]');
+        const clearBtn = chatWidget.querySelector('[data-chat-clear]');
+
+        const scrollToBottom = () => {
+            if (messagesEl) {
+                messagesEl.scrollTop = messagesEl.scrollHeight;
+            }
+        };
+
+        const setChatStatus = (type, message) => {
+            if (!statusEl) return;
+            statusEl.hidden = false;
+            statusEl.className = `upload-status is-${type}`;
+            statusEl.textContent = '';
+            if (type === 'loading') {
+                const spinner = document.createElement('span');
+                spinner.className = 'upload-spinner';
+                spinner.setAttribute('aria-hidden', 'true');
+                statusEl.appendChild(spinner);
+            }
+            const span = document.createElement('span');
+            span.textContent = message;
+            statusEl.appendChild(span);
+        };
+
+        const appendBubble = (role, text, timeLabel) => {
+            if (!messagesEl) return;
+            if (emptyEl) emptyEl.hidden = true;
+            if (clearBtn) clearBtn.hidden = false;
+
+            const isUser = role === 'user';
+            const row = document.createElement('div');
+            row.className = `chat-bubble-row ${isUser ? 'is-user' : 'is-assistant'}`;
+
+            const bubble = document.createElement('div');
+            bubble.className = `chat-bubble ${isUser ? 'chat-bubble-user' : 'chat-bubble-assistant'}`;
+
+            const body = document.createElement('div');
+            body.className = 'chat-bubble-text';
+            const lines = String(text).split(/\r?\n/);
+            lines.forEach((line, idx) => {
+                body.appendChild(document.createTextNode(line));
+                if (idx < lines.length - 1) {
+                    body.appendChild(document.createElement('br'));
+                }
+            });
+
+            const meta = document.createElement('span');
+            meta.className = 'chat-bubble-meta';
+            meta.textContent = `${isUser ? 'You' : 'StudyMate'} · ${timeLabel || 'Just now'}`;
+
+            bubble.appendChild(body);
+            bubble.appendChild(meta);
+            row.appendChild(bubble);
+            messagesEl.appendChild(row);
+            scrollToBottom();
+        };
+
+        if (formEl && inputEl && sendBtn) {
+            let inFlight = false;
+
+            formEl.addEventListener('submit', async (event) => {
+                event.preventDefault();
+                if (inFlight) return;
+
+                const question = inputEl.value.trim();
+                if (!question || !chatUrl || !noteId) return;
+
+                inFlight = true;
+                inputEl.disabled = true;
+                sendBtn.disabled = true;
+                sendBtn.textContent = 'Sending...';
+                setChatStatus('loading', 'Searching this note...');
+
+                const controller = new AbortController();
+                const timeoutId = window.setTimeout(() => controller.abort(), 35000);
+
+                const formData = new FormData();
+                formData.append('csrf_token', csrfToken);
+                formData.append('note_id', noteId);
+                formData.append('action', 'ask');
+                formData.append('message', question);
+
+                try {
+                    const res = await fetch(chatUrl, {
+                        method: 'POST',
+                        body: formData,
+                        signal: controller.signal,
+                    });
+                    const data = await res.json().catch(() => null);
+
+                    if (!res.ok || !data || !data.ok) {
+                        const errText = (data && data.error)
+                            ? data.error
+                            : 'Could not answer your question. Please try again.';
+                        setChatStatus('error', errText);
+                        return;
+                    }
+
+                    if (statusEl) statusEl.hidden = true;
+                    appendBubble('user', data.user_message || question, data.timestamp);
+                    appendBubble('assistant', data.assistant_message || '', data.timestamp);
+                    inputEl.value = '';
+                } catch (err) {
+                    if (err && err.name === 'AbortError') {
+                        setChatStatus('error', 'The request timed out. Please try asking again.');
+                    } else {
+                        setChatStatus('error', 'Network error while contacting Gemini. Please try again.');
+                    }
+                } finally {
+                    window.clearTimeout(timeoutId);
+                    inFlight = false;
+                    inputEl.disabled = false;
+                    sendBtn.disabled = false;
+                    sendBtn.textContent = 'Send';
+                    inputEl.focus();
+                }
+            });
+        }
+
+        if (clearBtn) {
+            clearBtn.addEventListener('click', async () => {
+                if (!window.confirm('Clear all chat messages for this note?')) return;
+                clearBtn.disabled = true;
+
+                const formData = new FormData();
+                formData.append('csrf_token', csrfToken);
+                formData.append('note_id', noteId);
+                formData.append('action', 'clear');
+
+                try {
+                    const res = await fetch(chatUrl, { method: 'POST', body: formData });
+                    const data = await res.json().catch(() => null);
+                    if (!res.ok || !data || !data.ok) {
+                        setChatStatus('error', (data && data.error) ? data.error : 'Could not clear chat history.');
+                        return;
+                    }
+
+                    if (messagesEl) {
+                        messagesEl.querySelectorAll('.chat-bubble-row').forEach((row) => row.remove());
+                    }
+                    if (emptyEl) emptyEl.hidden = false;
+                    clearBtn.hidden = true;
+                    if (statusEl) statusEl.hidden = true;
+                } catch (err) {
+                    setChatStatus('error', 'Network error while clearing chat history.');
+                } finally {
+                    clearBtn.disabled = false;
+                }
+            });
+        }
+
+        scrollToBottom();
+    }
+
     // Register PWA service worker
     if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {

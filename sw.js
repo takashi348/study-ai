@@ -7,7 +7,7 @@
  * - Never caches POST requests or API/mutation endpoints.
  */
 
-const CACHE_VERSION = 'studymate-v2';
+const CACHE_VERSION = 'studymate-v4';
 const BASE_PATH = '/study-ai';
 const OFFLINE_URL = `${BASE_PATH}/offline.html`;
 
@@ -25,6 +25,7 @@ const NO_CACHE_PATHS = [
     `${BASE_PATH}/note_delete.php`,
     `${BASE_PATH}/note_extract.php`,
     `${BASE_PATH}/note_explain.php`,
+    `${BASE_PATH}/note_chat.php`,
     `${BASE_PATH}/quiz_generate.php`,
     `${BASE_PATH}/flashcards_generate.php`,
 ];

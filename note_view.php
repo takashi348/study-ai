@@ -66,6 +66,18 @@ $decksStmt->execute([
 ]);
 $noteDecks = $decksStmt->fetchAll();
 
+$chatStmt = $pdo->prepare(
+    'SELECT id, role, message, created_at
+     FROM note_chat_messages
+     WHERE user_id = :user_id AND note_id = :note_id
+     ORDER BY id ASC'
+);
+$chatStmt->execute([
+    ':user_id' => $userId,
+    ':note_id' => $noteId,
+]);
+$chatMessages = $chatStmt->fetchAll();
+
 $pageTitle = (string) $note['title'];
 require __DIR__ . '/includes/header.php';
 ?>
@@ -136,6 +148,65 @@ require __DIR__ . '/includes/header.php';
         <button type="button" class="btn btn-primary btn-sm" data-explain-save>Save to Note</button>
         <button type="button" class="btn btn-outline btn-sm" data-explain-retry>Regenerate</button>
     </div>
+</section>
+
+<section
+    class="card note-chat-card"
+    aria-label="Chat with this note"
+    data-chat-widget
+    data-chat-url="<?= e(url('note_chat.php')) ?>"
+    data-note-id="<?= (int) $note['id'] ?>"
+    data-csrf-token="<?= e(csrf_token()) ?>"
+>
+    <div class="chat-header">
+        <div>
+            <h2>Chat with this note</h2>
+            <p class="note-meta">Ask questions — answers come only from this note.</p>
+        </div>
+        <button
+            type="button"
+            class="btn btn-outline btn-sm"
+            data-chat-clear
+            <?= $chatMessages ? '' : 'hidden' ?>
+        >Clear chat</button>
+    </div>
+
+    <div class="chat-messages" data-chat-messages role="log" aria-live="polite">
+        <p class="chat-empty note-meta" data-chat-empty <?= $chatMessages ? 'hidden' : '' ?>>
+            Ask anything about this note to get started.
+        </p>
+
+        <?php foreach ($chatMessages as $msg): ?>
+            <?php
+            $isUserMsg = ((string) $msg['role'] === 'user');
+            $msgTime   = date('g:i A', strtotime((string) $msg['created_at']));
+            ?>
+            <div class="chat-bubble-row <?= $isUserMsg ? 'is-user' : 'is-assistant' ?>">
+                <div class="chat-bubble <?= $isUserMsg ? 'chat-bubble-user' : 'chat-bubble-assistant' ?>">
+                    <div class="chat-bubble-text"><?= nl2br(e((string) $msg['message'])) ?></div>
+                    <span class="chat-bubble-meta"><?= e($isUserMsg ? 'You' : APP_NAME) ?> &middot; <?= e($msgTime) ?></span>
+                </div>
+            </div>
+        <?php endforeach; ?>
+    </div>
+
+    <div class="upload-status" data-chat-status role="status" hidden></div>
+
+    <form class="chat-form" data-chat-form>
+        <label for="chatQuestion" class="sr-only">Ask a question about this note</label>
+        <input
+            type="text"
+            id="chatQuestion"
+            name="message"
+            class="form-input chat-input"
+            maxlength="1000"
+            placeholder="Ask a question about this note..."
+            autocomplete="off"
+            data-chat-input
+            required
+        >
+        <button type="submit" class="btn btn-primary" data-chat-send>Send</button>
+    </form>
 </section>
 
 <?php if ($noteQuizzes): ?>

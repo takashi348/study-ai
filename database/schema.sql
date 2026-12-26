@@ -148,3 +148,20 @@ CREATE TABLE IF NOT EXISTS flashcards (
         FOREIGN KEY (deck_id) REFERENCES flashcard_decks (id)
         ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 8. Note chat messages table (per-note, per-user AI chat history)
+CREATE TABLE IF NOT EXISTS note_chat_messages (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    user_id INT UNSIGNED NOT NULL,
+    note_id INT UNSIGNED NOT NULL,
+    role ENUM('user', 'assistant') NOT NULL,
+    message TEXT NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_ncm_user_note (user_id, note_id, id),
+    CONSTRAINT fk_ncm_user
+        FOREIGN KEY (user_id) REFERENCES users (id)
+        ON DELETE CASCADE,
+    CONSTRAINT fk_ncm_note
+        FOREIGN KEY (note_id) REFERENCES notes (id)
+        ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

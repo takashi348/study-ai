@@ -1146,6 +1146,119 @@ code {
     margin-top: var(--space-4);
 }
 
+/* ---------------- Chat with Note ---------------- */
+
+.note-chat-card {
+    margin-top: var(--space-5);
+}
+
+.chat-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding-bottom: var(--space-3);
+    border-bottom: 1px solid var(--color-border);
+}
+
+.chat-header h2 {
+    margin: 0;
+    font-size: var(--text-lg);
+}
+
+.chat-header .note-meta {
+    margin: var(--space-1) 0 0;
+}
+
+.chat-messages {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    min-height: 120px;
+    max-height: 420px;
+    overflow-y: auto;
+    padding: var(--space-4) var(--space-1);
+}
+
+.chat-empty {
+    margin: auto 0;
+    text-align: center;
+    padding: var(--space-5) var(--space-3);
+}
+
+.chat-bubble-row {
+    display: flex;
+    width: 100%;
+}
+
+.chat-bubble-row.is-user {
+    justify-content: flex-end;
+}
+
+.chat-bubble-row.is-assistant {
+    justify-content: flex-start;
+}
+
+.chat-bubble {
+    max-width: min(85%, 600px);
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-md);
+    border: 1px solid var(--color-border);
+    box-shadow: var(--shadow-xs);
+    word-break: break-word;
+}
+
+.chat-bubble-user {
+    background-color: var(--color-primary);
+    border-color: var(--color-primary);
+    color: var(--color-white);
+    border-bottom-right-radius: 4px;
+}
+
+[data-theme="dark"] .chat-bubble-user {
+    color: var(--color-bg);
+}
+
+.chat-bubble-assistant {
+    background-color: var(--color-surface-muted);
+    border-color: var(--color-border);
+    color: var(--color-text);
+    border-bottom-left-radius: 4px;
+}
+
+.chat-bubble-text {
+    font-size: var(--text-sm);
+    line-height: 1.6;
+}
+
+.chat-bubble-meta {
+    display: block;
+    margin-top: var(--space-1);
+    font-size: var(--text-xs);
+    opacity: 0.78;
+}
+
+.chat-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin-top: var(--space-3);
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--color-border);
+}
+
+.chat-input {
+    flex: 1;
+}
+
+@media (min-width: 640px) {
+    .chat-form {
+        flex-direction: row;
+        align-items: center;
+    }
+}
+
 /* ---------------- Quizzes & Custom Builder ---------------- */
 
 .note-quizzes-section {
